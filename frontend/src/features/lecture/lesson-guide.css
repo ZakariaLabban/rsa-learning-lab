@@ -56,7 +56,8 @@
   background: var(--paper);
   border: 2px solid var(--ink);
   border-top: 7px solid var(--band);
-  padding: clamp(1.15rem, 3vw, 2rem);
+  --guide-pad: clamp(1.15rem, 3vw, 2rem);
+  padding: var(--guide-pad);
   box-shadow: 8px 8px 0 rgb(0 0 0 / 25%);
   animation: guide-arrive 0.22s ease-out;
 }
@@ -122,11 +123,16 @@
   flex-shrink: 0;
   margin-top: 0.2rem;
 }
+/* stays at the bottom edge when the card has to scroll */
 .lecture .guide-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--guide-pad));
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0;
+  background: var(--paper);
 }
 .lecture .guide-actions button {
   white-space: normal;
@@ -163,7 +169,7 @@
 }
 @media (max-height: 540px) {
   .lecture .guide-card {
-    padding: 0.8rem;
+    --guide-pad: 0.8rem;
   }
   .lecture .guide-card h2 {
     font-size: 1.3rem;
@@ -188,5 +194,39 @@
   .lecture .tour .guide-card {
     width: min(20rem, calc(100% - 24px));
     font-size: 0.95rem;
+  }
+}
+
+/* the arrow sits in the top left corner, so the step label moves aside */
+.lecture .guide-card.pointing.right .guide-eyebrow {
+  margin-left: 2rem;
+}
+/* small phones: a tighter tour card, so the text still shows above the buttons */
+@media (max-width: 400px), (max-height: 600px) {
+  .lecture .tour .guide-card {
+    --guide-pad: 0.8rem;
+    font-size: 0.95rem;
+  }
+  .lecture .tour .guide-card h2 {
+    font-size: 1.15rem;
+    margin: 0.2rem 2rem 0.4rem 0;
+  }
+  .lecture .tour .guide-eyebrow {
+    margin-bottom: 0.3rem;
+  }
+  .lecture .tour .guide-card > p {
+    margin: 0 0 0.5rem;
+    line-height: 1.4;
+  }
+  .lecture .tour .guide-actions {
+    gap: 0.35rem;
+    margin-top: 0;
+  }
+  .lecture .tour .guide-actions button {
+    padding-inline: 0.4rem;
+    font-size: 0.85rem;
+  }
+  .lecture .tour .guide-footnote {
+    display: none;
   }
 }

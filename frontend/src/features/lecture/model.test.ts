@@ -5,6 +5,7 @@ import {
   gcdTable,
   isPrime,
   millerRabinRun,
+  parseWhole,
   power,
   rsaSetup,
   suggestExponent,
@@ -185,5 +186,18 @@ describe('ch09 RSA by hand', () => {
     expect(isPrime(2n ** 61n - 1n)).toBe(true);
     expect(isPrime((2n ** 61n - 1n) * 3n)).toBe(false);
     expect(suggestExponent(160n)).toBe(7n);
+  });
+});
+
+describe('input edge cases', () => {
+  it('rejects the composite that passes the first twelve prime bases', () => {
+    const composite = 399165290221n * 798330580441n;
+    expect(isPrime(composite)).toBe(false);
+    expect(() => rsaSetup(composite, 11n, 7n)).toThrow('not prime');
+  });
+  it('starts a phrase with a capital and leaves a variable name alone', () => {
+    expect(() => parseWhole('x', 'the exponent')).toThrow('The exponent must be a whole number');
+    expect(() => parseWhole('0', 'each modulus', 2n)).toThrow('Each modulus must be at least 2');
+    expect(() => parseWhole('x', 'a')).toThrow(/^a must be a whole number/);
   });
 });

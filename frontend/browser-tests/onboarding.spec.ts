@@ -226,3 +226,23 @@ test('guides still open and can be skipped if preference storage is blocked', as
   await page.getByRole('button', { name: 'Page guide', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 812, height: 375 },
+]) {
+  test(`tour buttons stay on screen at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const path of ['gcd', 'rsa']) {
+      await page.goto(`/lecture/${path}`);
+      const guide = page.locator('dialog.lesson-guide[open]');
+      await expect(guide).toBeVisible();
+      // intro first, then every step of the tour, without scrolling inside the card
+      while (await guide.count()) {
+        const next = guide.locator('.guide-actions button.primary');
+        await expect(next).toBeInViewport({ ratio: 0.95 });
+        await next.click();
+      }
+    }
+  });
+}

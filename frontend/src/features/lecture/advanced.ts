@@ -42,8 +42,13 @@ export function crtSplit(A: bigint, moduli: readonly bigint[]): bigint[] {
 }
 
 // rebuilds A (mod M) from its residues, exactly as the "Chinese Remainder Theorem" slide.
-export function crtSolve(moduli: readonly bigint[], residues: readonly bigint[]): CrtResult {
-  if (moduli.length < 2 || moduli.length > 6) throw new Error('Use 2 to 6 moduli.');
+export function crtSolve(
+  moduli: readonly bigint[],
+  residues: readonly bigint[],
+  maxModuli = 6,
+): CrtResult {
+  if (moduli.length < 2 || moduli.length > maxModuli)
+    throw new Error(`Use 2 to ${maxModuli} moduli.`);
   if (moduli.length !== residues.length) throw new Error('Give one residue for each modulus.');
   if (moduli.some((m) => m < 2n)) throw new Error('Every modulus must be at least 2.');
   for (let i = 0; i < moduli.length; i++)
@@ -297,7 +302,8 @@ export function broadcastAttack(
   e: bigint,
 ): BroadcastRun {
   if (e < 2n || e > 9n) throw new Error('Use a small exponent e from 2 to 9.');
-  const crt = crtSolve(moduli, ciphertexts);
+  // e can be 9, and the attack needs at least e ciphertexts
+  const crt = crtSolve(moduli, ciphertexts, 9);
   const { root, exact } = integerRoot(crt.A, e);
   return { e, crt, root, exact };
 }
