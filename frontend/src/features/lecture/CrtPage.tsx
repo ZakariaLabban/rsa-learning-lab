@@ -22,13 +22,13 @@ import {
   LessonHeader,
 } from './parts';
 
-function parseList(text: string, name: string, min = 0n): bigint[] {
+function parseList(text: string, list: string, each: string, min = 0n): bigint[] {
   const parts = text
     .split(/[\s,;]+/)
     .map((part) => part.trim())
     .filter(Boolean);
-  if (parts.length === 0) throw new Error(`Enter ${name}, separated by commas.`);
-  return parts.map((part) => parseWhole(part, name, min));
+  if (parts.length === 0) throw new Error(`Enter ${list}, separated by commas.`);
+  return parts.map((part) => parseWhole(part, each, min));
 }
 
 // CRT steps from the lecture, one card each. `from` = what we started with
@@ -117,7 +117,7 @@ function RebuildTab() {
     mode,
   });
   const compute = (input: Input) => {
-    const moduli = parseList(input.moduli, 'the moduli', 2n);
+    const moduli = parseList(input.moduli, 'the moduli', 'each modulus', 2n);
     if (input.mode === 'A') {
       const A = parseWhole(input.value, 'A');
       return {
@@ -126,7 +126,7 @@ function RebuildTab() {
         A,
       };
     }
-    const residues = parseList(input.residues, 'the residues');
+    const residues = parseList(input.residues, 'the residues', 'each residue');
     return {
       crt: crtSolve(moduli, residues),
       from: 'You gave the residues directly.',
@@ -259,8 +259,8 @@ function DecryptCards({ run, shown }: { run: CrtDecryption; shown: number }) {
         </p>
         <p>
           Fermat says a<sup>{fmt(part.prime - 1n)}</sup> = 1 (mod {fmt(part.prime)}), so the
-          exponent can be shortened: d mod (p − 1) = {fmt(d)} mod {fmt(part.prime - 1n)} ={' '}
-          <strong>{fmt(d % (part.prime - 1n))}</strong>
+          exponent can be shortened: d mod ({i === 0 ? 'p' : 'q'} − 1) = {fmt(d)} mod{' '}
+          {fmt(part.prime - 1n)} = <strong>{fmt(d % (part.prime - 1n))}</strong>
           {part.exponentAdjusted && ` (0, so we use ${fmt(part.prime - 1n)})`}.
         </p>
         {part.run ? (

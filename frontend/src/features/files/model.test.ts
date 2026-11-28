@@ -106,6 +106,12 @@ describe('file envelopes', () => {
     expect(downloadName('photo\u202egnp.exe')).toBe('photo_gnp.exe');
     expect(downloadName('file?.txt. ')).toBe('file_.txt');
     expect(downloadName('..')).toBe('download.bin');
+    expect(downloadName(`${'a'.repeat(240)}.pdf`)).toBe(`${'a'.repeat(176)}.pdf`);
+    expect(downloadName('b'.repeat(240))).toBe('b'.repeat(180));
+    // an emoji is never cut in half
+    expect(downloadName(`${'a'.repeat(175)}😀${'a'.repeat(20)}.pdf`)).toBe(
+      `${'a'.repeat(175)}.pdf`,
+    );
     for (const size of [-1, NaN, Infinity, MAX_FILE_BYTES + 1])
       expect(() => checkFileSize(size)).toThrow();
   });

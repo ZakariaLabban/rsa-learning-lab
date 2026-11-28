@@ -227,11 +227,11 @@ test('Signatures verify, and a forged message is rejected', async ({ page }) => 
   await expect(page.locator('p.warn')).toContainText('does not belong');
 });
 
-test('Attack 1 factors n and reads the message, including a 12-digit key', async ({ page }) => {
+test('Attack 1 factors n and reads the message, including a 40-bit key', async ({ page }) => {
   await page.goto('/lecture/factoring');
   await showAll(page);
   await expect(page.locator('.result.bad')).toContainText('The message was 88');
-  await page.getByRole('button', { name: '12-digit key (e = 65537)' }).click();
+  await page.getByRole('button', { name: 'Small key (40 bits, 12 digits)' }).click();
   await showAll(page);
   await expect(page.locator('.result.bad')).toContainText('The message was 123456');
 });
@@ -566,3 +566,102 @@ for (const width of [375, 1280, 1920]) {
     }
   });
 }
+
+test('a key too small for messages says what to do instead', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel('Lock with the public key of').selectOption('lecture');
+  await expect(page.getByRole('alert')).toContainText('RSA by hand');
+  await expect(page.getByRole('alert')).not.toContainText('Number mode');
+  await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeDisabled();
+});
+
+test('the received message follows M until it is changed on purpose', async ({ page }) => {
+  await page.goto('/lecture/signatures');
+  await change(page);
+  await page.getByLabel('Message M Bob signs').fill('99');
+  await expect(page.getByLabel('Message Alice receives')).toHaveValue('99');
+  await page.getByRole('button', { name: 'Calculate' }).click();
+  await showAll(page);
+  await expect(page.locator('p.ok')).toContainText('authentic');
+  await change(page);
+  await page.getByLabel('Message Alice receives').fill('89');
+  await page.getByLabel('Message M Bob signs').fill('100');
+  await expect(page.getByLabel('Message Alice receives')).toHaveValue('89');
+});
+
+test('CRT decryption names the right prime in each step', async ({ page }) => {
+  await page.goto('/lecture/crt');
+  await page.getByRole('tab', { name: 'Faster RSA decryption' }).click();
+  await showAll(page);
+  await expect(page.locator('ol.mr-steps')).toContainText('d mod (p − 1) = 23 mod 16');
+  await expect(page.locator('ol.mr-steps')).toContainText('d mod (q − 1) = 23 mod 10');
+});
+
+test('the small-e attack accepts e = 7, and new guesses restart the steps', async ({ page }) => {
+  await page.goto('/lecture/small-e');
+  await showAll(page);
+  await change(page);
+  await page.getByLabel('Secret message M (the attacker does not know it)').fill('2');
+  // typing alone must not restart the steps
+  await expect(page.getByText('Step 4 of 4')).toBeVisible();
+  await page.getByLabel('e (same for everyone)').fill('7');
+  await page
+    .getByLabel('The recipients’ moduli (pairwise relatively prime)')
+    .fill('3, 5, 7, 11, 13, 17, 19');
+  await page.getByRole('button', { name: 'Calculate' }).click();
+  await showAll(page);
+  await expect(page.locator('.result.bad')).toContainText('Recovered M = 2');
+  await page.goto('/lecture/guessing');
+  await showAll(page);
+  await change(page);
+  await page.getByLabel('Message A (say, YES = 12)').fill('5');
+  await page.getByRole('button', { name: 'Calculate' }).click();
+  await expect(page.getByText('Step 1 of 3')).toBeVisible();
+});
+
+test('double-clicking or changing tabs does not stop key generation', async ({ page }) => {
+  await page.goto('/lecture/keys');
+  await page.getByRole('tab', { name: 'Generate a real key' }).click();
+  await page.getByLabel('Key size').selectOption('2048');
+  await page.getByRole('button', { name: 'Generate a key' }).dblclick();
+  await page.getByRole('tab', { name: 'Import a key file' }).click();
+  await expect(page.locator('ul.keylist').first().locator('li.keycard')).toHaveCount(1, {
+    timeout: 60000,
+  });
+});
+
+test('a large file envelope is kept out of the text boxes and still opens', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByRole('tab', { name: 'A file' }).click();
+  await page.locator('#msg-file').setInputFiles({
+    name: 'large.bin',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(600_000, 7),
+  });
+  await page.getByRole('button', { name: 'Encrypt file' }).click();
+  await expect(page.getByText(/too long to show here/)).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#envelope-out')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  await expect(page.locator('#envelope-in')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.getByText(/Decrypted the file/)).toContainText('600,000 bytes', {
+    timeout: 30000,
+  });
+  await page.getByRole('button', { name: 'Remove this envelope' }).click();
+  await expect(page.locator('#envelope-in')).toHaveValue('');
+});
+
+test('long numbers and the QR scanner fit a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+  await page.goto('/lecture/contacts');
+  await page.getByText('Scan their QR code with the camera').click();
+  await expect(page.getByRole('button', { name: 'Scan public-key QR' })).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.goto(`/lecture/power?a=${'9'.repeat(40)}&b=${'9'.repeat(27)}&n=${'8'.repeat(39)}1`);
+  await showAll(page);
+  expect(await fits()).toBe(true);
+});

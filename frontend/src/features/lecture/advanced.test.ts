@@ -130,3 +130,16 @@ describe('attacks', () => {
     expect(rows.map((r) => r.match)).toEqual([false, true]);
   });
 });
+
+describe('small-e attack with larger exponents', () => {
+  it('works with e = 7 and 9, and keeps the six-moduli limit elsewhere', () => {
+    const primes = [3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n];
+    for (const e of [7, 9]) {
+      const moduli = primes.slice(0, e);
+      const run = broadcastAttack(moduli, broadcastCiphertexts(2n, moduli, BigInt(e)), BigInt(e));
+      expect(run.exact).toBe(true);
+      expect(run.root).toBe(2n);
+    }
+    expect(() => crtSolve(primes.slice(0, 7), primes.slice(0, 7))).toThrow('Use 2 to 6 moduli.');
+  });
+});

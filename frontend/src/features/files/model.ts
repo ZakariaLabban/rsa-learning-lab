@@ -15,13 +15,27 @@ import type { PrivateKey, PublicKey } from '../../engine/math';
 
 export const FILE_FAILURE = 'Decryption failed. Check the key and ciphertext.';
 
+const MAX_NAME = 180;
+
+/** Cuts a long name but keeps a normal extension such as .pdf. */
+function shorten(name: string): string {
+  if (name.length <= MAX_NAME) return name;
+  const dot = name.lastIndexOf('.');
+  const extension = dot > 0 && name.length - dot <= 20 ? name.slice(dot) : '';
+  const stem = name
+    .slice(0, MAX_NAME - extension.length)
+    // never leave half of a two-part character behind
+    .replace(/[\ud800-\udbff]$/, '')
+    .replace(/[. ]+$/, '');
+  return stem + extension;
+}
+
 /** Names are untrusted even after authentication: never use paths, devices or bidi controls. */
 export function downloadName(name: string): string {
   const leaf = name.split(/[\\/]/).pop() ?? '';
-  const cleaned = leaf
-    .replace(/[<>:"|?*\u202a-\u202e\u2066-\u2069]/g, '_')
-    .replace(/[. ]+$/g, '')
-    .slice(0, 180);
+  const cleaned = shorten(
+    leaf.replace(/[<>:"|?*\u202a-\u202e\u2066-\u2069]/g, '_').replace(/[. ]+$/g, ''),
+  );
   return !cleaned ||
     /^\.+$/.test(cleaned) ||
     /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned)

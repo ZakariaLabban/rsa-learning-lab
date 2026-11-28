@@ -164,9 +164,14 @@ function HandMade() {
         throw new Error(
           'A key made by hand can have at most 64 bits (n below about 1.8 × 10¹⁹). For a bigger key, generate a real one.',
         );
+      const known = new Set(keyring.getState().entries.map((item) => item.id));
       const entry = await keyring.addMine(teachingKey(setup.p, setup.q, setup.e), fields.name);
       await keyring.setActive(entry.id);
-      setSaved(`Saved “${entry.name}” (n = ${setup.n}). It is now your active key.`);
+      setSaved(
+        known.has(entry.id)
+          ? `You already saved this key as “${entry.name}”, so the name was not changed. It is now your active key. You can rename it under “Public key and actions”.`
+          : `Saved “${entry.name}” (n = ${setup.n}). It is now your active key.`,
+      );
       setError('');
     } catch (cause) {
       setSaved('');
@@ -202,8 +207,7 @@ function HandMade() {
   );
 }
 
-function Generate() {
-  const session = useBrowserSession();
+function Generate({ session }: { session: ReturnType<typeof useBrowserSession> }) {
   return (
     <>
       <p className="lead small">
@@ -227,7 +231,18 @@ function Generate() {
           </div>
         </div>
         <div className="controls">
-          {session.generating ? (
+          {/* stays in place while working, so a double click cannot land on Cancel */}
+          <button
+            type="button"
+            className="primary"
+            disabled={session.generating}
+            onClick={(event) => {
+              if (event.detail < 2) void session.createKey();
+            }}
+          >
+            Generate a key
+          </button>
+          {session.generating && (
             <>
               <button type="button" onClick={session.cancelGeneration}>
                 Cancel
@@ -236,10 +251,6 @@ function Generate() {
                 Working… {session.seconds}s, {session.candidates} candidates tested
               </span>
             </>
-          ) : (
-            <button type="button" className="primary" onClick={() => void session.createKey()}>
-              Generate a key
-            </button>
           )}
         </div>
         {session.error && (
@@ -330,6 +341,8 @@ export function KeysPage() {
   const keyring = useKeyringStore();
   const state = useKeyring();
   const [tab, setTab] = useState<'hand' | 'generate' | 'import'>('hand');
+  // held by the page, so changing tabs does not stop a key being made
+  const session = useBrowserSession();
   const mine = state.entries.filter((entry) => entry.source === 'mine');
   const others = state.entries.filter(
     (entry) => entry.source !== 'mine' && entry.source !== 'contact',
@@ -381,9 +394,14 @@ export function KeysPage() {
       />
       <TabPanel id="keys" value={tab}>
         {tab === 'hand' && <HandMade />}
-        {tab === 'generate' && <Generate />}
+        {tab === 'generate' && <Generate session={session} />}
         {tab === 'import' && <ImportKey />}
       </TabPanel>
+      {session.generating && tab !== 'generate' && (
+        <p className="note" role="status">
+          Still generating a key. It will appear under “Your keys”.
+        </p>
+      )}
 
       <Collapse title="Where are my private keys stored?">
         <p>

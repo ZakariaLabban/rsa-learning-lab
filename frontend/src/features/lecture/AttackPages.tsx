@@ -230,15 +230,18 @@ export function FactoringPage() {
       <div className="examples" role="group" aria-label="Examples">
         <span>Examples:</span>
         <button type="button" onClick={() => load({ n: '187', e: '7', c: '11' })}>
-          Lecture key (n = 187)
+          Lecture key (n = 187, 8 bits)
         </button>
         <button
           type="button"
           onClick={() => load({ n: String(BIG_N), e: '65537', c: String(BIG_C) })}
         >
-          12-digit key (e = 65537)
+          Small key (40 bits, 12 digits)
         </button>
       </div>
+      <p className="note">
+        Real RSA keys are 1024 or 2048 bits. These are toy sizes, small enough to factor here.
+      </p>
       {state && (
         <FactorSteps
           key={`${state.run.factoring.n}-${state.e}-${state.C}`}
@@ -380,6 +383,7 @@ export function BroadcastPage() {
   const compute = (values = fields) => {
     const e = parseWhole(values.e, 'e', 2n),
       M = parseWhole(values.m, 'M');
+    if (e > 9n) throw new Error('Use a small exponent e from 2 to 9.');
     const moduli = values.moduli
       .split(/[\s,;]+/)
       .filter(Boolean)
@@ -434,7 +438,13 @@ export function BroadcastPage() {
           value={fields.m}
           onChange={set('m')}
         />
-        <Field id="b-e" label="e (same for everyone)" value={fields.e} onChange={set('e')} />
+        <Field
+          id="b-e"
+          label="e (same for everyone)"
+          value={fields.e}
+          onChange={set('e')}
+          hint="A small number from 2 to 9."
+        />
         <Field
           id="b-n"
           label="The recipients’ moduli (pairwise relatively prime)"
@@ -444,7 +454,7 @@ export function BroadcastPage() {
       </InputForm>
       {state && (
         <BroadcastSteps
-          key={`${fields.m}-${state.moduli.join()}-${state.run.e}`}
+          key={`${state.M}-${state.moduli.join()}-${state.run.e}`}
           run={state.run}
           moduli={state.moduli}
           ciphertexts={state.ciphertexts}
@@ -473,9 +483,15 @@ export function GuessingPage() {
     return { setup, a, b, C, rows: guessAttack(setup, [a, b], C), secret: values.secret };
   };
   const [state, setState] = useState<ReturnType<typeof compute> | null>(() => compute());
+  const steps = useSteps(3);
+  const numbers = (run: ReturnType<typeof compute>) =>
+    [run.setup.n, run.setup.e, run.a, run.b, run.C].join();
   const calculate = (values = fields) => {
     try {
-      setState(compute(values));
+      const next = compute(values);
+      // new numbers start again from step 1
+      if (!state || numbers(next) !== numbers(state)) steps.reset();
+      setState(next);
       setError('');
     } catch (cause) {
       setError(message(cause));
@@ -508,7 +524,6 @@ export function GuessingPage() {
       setOaepError(message(cause));
     }
   }
-  const steps = useSteps(3);
   return (
     <LessonArticle>
       <LessonHeader title="YES or NO? Guessing the message" />

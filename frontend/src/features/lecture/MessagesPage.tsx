@@ -46,11 +46,15 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
   {
     id: 'textbook',
     label: 'Textbook RSA (the formula from the course)',
-    text: 'No padding: C = M^e mod n for each block of the message. Predictable and insecure, but it is exactly the formula you learned. Works with small keys.',
+    text: 'No padding: C = M^e mod n for each block of the message. Predictable and insecure, but it is exactly the formula you learned. Also works with teaching keys, as long as n is at least 256.',
   },
 ];
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+
+// a file envelope can be tens of millions of characters. putting that much text in a
+// textarea freezes the page, so longer ones are kept but not shown
+const LONG_ENVELOPE = 400_000;
 
 function SignatureNote({ run }: { run: DecryptRun }) {
   if (run.kind !== 'text') return null;
@@ -92,6 +96,15 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
   const limits = recipient ? recipientLimits(recipient) : null;
   const effective: PaddingMode = kind === 'file' || signer ? 'hybrid' : method;
   const capacity = recipient && kind === 'text' ? textCapacity(recipient, effective, text) : null;
+  // say up front when this key cannot be used
+  let keyProblem: string | undefined;
+  if (recipient && limits) {
+    if (kind === 'text' && !limits.textAllowed)
+      keyProblem = `This key is too small for messages: n = ${recipient.key.n} is below 256, and one byte can be up to 255. Choose a bigger key, or try numbers this small on the RSA by hand page.`;
+    else if (effective === 'hybrid' && limits.hybridProblem)
+      keyProblem = `${limits.hybridProblem} Choose a bigger key${kind === 'text' && !signer ? ', or textbook RSA in the options' : ''}.`;
+    else if (effective === 'oaep') keyProblem = limits.oaepProblem;
+  }
   const envelope =
     kind === 'text'
       ? textRun && textRun.kind !== 'number'
@@ -161,6 +174,11 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
             ' · fingerprint not verified yet'}
         </p>
       )}
+      {keyProblem && (
+        <p className="error" role="alert">
+          {keyProblem}
+        </p>
+      )}
 
       <TabList
         id="send"
@@ -182,8 +200,8 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-            {capacity && <small>{capacity.summary}</small>}
-            {capacity?.problem && (
+            {capacity && !keyProblem && <small>{capacity.summary}</small>}
+            {!keyProblem && capacity?.problem && (
               <p className="error" role="alert">
                 {capacity.problem}
               </p>
@@ -266,7 +284,7 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
         <button
           type="button"
           className="primary"
-          disabled={busy || !recipient || Boolean(capacity?.problem)}
+          disabled={busy || !recipient || Boolean(keyProblem) || Boolean(capacity?.problem)}
           onClick={() => void go()}
         >
           {busy ? 'Encrypting…' : kind === 'file' ? 'Encrypt file' : 'Encrypt message'}
@@ -283,17 +301,28 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
             <strong>Encrypted.</strong> Send this text to {sentTo}. Only the owner of the matching
             private key can read it.
           </p>
-          <label className="visually" htmlFor="envelope-out">
-            Encrypted envelope
-          </label>
-          <textarea id="envelope-out" readOnly rows={4} value={envelope} className="mono-box" />
+          {envelope.length > LONG_ENVELOPE ? (
+            <p className="note" id="envelope-long">
+              The envelope is {envelope.length.toLocaleString()} characters, too long to show here.
+              Download it as a file, or unlock it in step 2.
+            </p>
+          ) : (
+            <>
+              <label className="visually" htmlFor="envelope-out">
+                Encrypted envelope
+              </label>
+              <textarea id="envelope-out" readOnly rows={4} value={envelope} className="mono-box" />
+            </>
+          )}
           <p>
             <a href="#unlock" className="next-step">
               Next: unlock it in step 2 ↓
             </a>
           </p>
           <div className="controls">
-            <CopyText value={envelope} label="Copy the envelope" />
+            {envelope.length <= LONG_ENVELOPE && (
+              <CopyText value={envelope} label="Copy the envelope" />
+            )}
             <button
               type="button"
               onClick={() =>
@@ -382,15 +411,17 @@ function Receive({ suggested }: { suggested: string }) {
     try {
       const envelope = text.trim();
       if (!envelope) throw new Error('Paste the encrypted envelope first.');
-      let isFile = false;
-      try {
-        const parsed = parseEnvelope(envelope);
-        isFile = parsed.kind === 'hybrid' && parsed.contentType === 'file';
-      } catch {
-        throw new Error(
-          'This is not a complete RSA Lab envelope. Paste the whole text, starting with rsa-lab.v2:',
-        );
-      }
+      // only files get this long, and the file worker checks them without blocking the page
+      let isFile = envelope.length > LONG_ENVELOPE;
+      if (!isFile)
+        try {
+          const parsed = parseEnvelope(envelope);
+          isFile = parsed.kind === 'hybrid' && parsed.contentType === 'file';
+        } catch {
+          throw new Error(
+            'This is not a complete RSA Lab envelope. Paste the whole text, starting with rsa-lab.v2:',
+          );
+        }
       if (isFile) {
         const result = await fileJob(
           {
@@ -441,17 +472,38 @@ function Receive({ suggested }: { suggested: string }) {
         </select>
         <small>Only keys whose private part is stored in this browser are listed.</small>
       </div>
-      <div className="field">
-        <label htmlFor="envelope-in">Envelope to decrypt</label>
-        <textarea
-          id="envelope-in"
-          rows={4}
-          value={text}
-          spellCheck={false}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="rsa-lab.v2:…"
-        />
-      </div>
+      {text.length > LONG_ENVELOPE ? (
+        <div className="field">
+          <span className="label">Envelope to decrypt</span>
+          <p className="note">
+            A long envelope is loaded ({text.length.toLocaleString()} characters). It is not shown,
+            to keep the page responsive.
+          </p>
+          <div className="controls">
+            <button type="button" onClick={() => setText('')}>
+              Remove this envelope
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="field">
+          <label htmlFor="envelope-in">Envelope to decrypt</label>
+          <textarea
+            id="envelope-in"
+            rows={4}
+            value={text}
+            spellCheck={false}
+            onChange={(event) => setText(event.target.value)}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData('text');
+              if (pasted.length <= LONG_ENVELOPE) return;
+              event.preventDefault();
+              setText(pasted);
+            }}
+            placeholder="rsa-lab.v2:…"
+          />
+        </div>
+      )}
       <div className="controls">
         <button type="button" disabled={!suggested} onClick={() => setText(suggested)}>
           Use the envelope I just made

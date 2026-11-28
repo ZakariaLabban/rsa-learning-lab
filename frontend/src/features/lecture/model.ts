@@ -6,11 +6,13 @@ export const MAX_DIGITS = 40;
 export function parseWhole(text: string, name: string, min = 0n): bigint {
   const value = text.trim();
   if (!value) throw new Error(`Enter ${name}.`);
-  if (!/^[0-9]+$/.test(value)) throw new Error(`${name} must be a whole number (digits only).`);
+  // phrases start the sentence with a capital. single letters like a or n stay as written
+  const subject = name.includes(' ') ? name[0].toUpperCase() + name.slice(1) : name;
+  if (!/^[0-9]+$/.test(value)) throw new Error(`${subject} must be a whole number (digits only).`);
   if (value.length > MAX_DIGITS)
-    throw new Error(`${name} is limited to ${MAX_DIGITS} digits here.`);
+    throw new Error(`${subject} is limited to ${MAX_DIGITS} digits here.`);
   const n = BigInt(value);
-  if (n < min) throw new Error(`${name} must be at least ${min}.`);
+  if (n < min) throw new Error(`${subject} must be at least ${min}.`);
   return n;
 }
 
@@ -222,7 +224,7 @@ export function millerRabinRun(n: bigint, a: bigint): MillerRabinRun {
 // ch09: RSA by hand
 export function isPrime(n: bigint): boolean {
   if (n < 2n) return false;
-  for (const p of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+  for (const p of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n]) {
     if (n === p) return true;
     if (n % p === 0n) return false;
   }
@@ -232,9 +234,9 @@ export function isPrime(n: bigint): boolean {
     q /= 2n;
     k++;
   }
-  // The first twelve prime bases decide primality for every n below 3.3 × 10^24;
+  // The first thirteen prime bases decide primality for every n below 3.3 × 10^24;
   // beyond that this is the probabilistic test the lecture describes.
-  witness: for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+  witness: for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n]) {
     let x = power(a, q, n).result;
     if (x === 1n || x === n - 1n) continue;
     for (let j = 1; j < k; j++) {

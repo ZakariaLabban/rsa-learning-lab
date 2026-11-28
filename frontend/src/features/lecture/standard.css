@@ -231,6 +231,17 @@
 .lecture main:focus {
   outline: none;
 }
+/* long numbers break onto the next line instead of widening the page */
+.lecture main article {
+  overflow-wrap: anywhere;
+}
+.lecture .qr-scanner {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lecture .qr-scanner input[type='file'] {
+  width: 100%;
+  min-width: 0;
+}
 .lecture article {
   position: relative;
   max-width: var(--measure);

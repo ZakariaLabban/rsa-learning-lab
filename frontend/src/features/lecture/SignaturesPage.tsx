@@ -147,13 +147,19 @@ export function SignaturesPage() {
         <Field id="s-p" label="p (prime)" value={fields.p} onChange={set('p')} />
         <Field id="s-q" label="q (prime)" value={fields.q} onChange={set('q')} />
         <Field id="s-e" label="e" value={fields.e} onChange={set('e')} />
-        <Field id="s-m" label="Message M Bob signs" value={fields.m} onChange={set('m')} />
+        <Field
+          id="s-m"
+          label="Message M Bob signs"
+          value={fields.m}
+          // what Alice receives follows M until it is changed on purpose
+          onChange={(m) => setFields((old) => ({ ...old, m, r: old.r === old.m ? m : old.r }))}
+        />
         <Field
           id="s-r"
           label="Message Alice receives"
           value={fields.r}
           onChange={set('r')}
-          hint="Change it to see a forged message fail."
+          hint="Same as M until you change it. Change it to see a forged message fail."
         />
       </InputForm>
       {run && <Cards key={`${run.setup.n}-${run.setup.e}-${run.M}-${run.receivedM}`} run={run} />}
