@@ -17,6 +17,7 @@ import {
   type PublicKey,
 } from '../engine/math';
 import { fingerprint } from '../engine/encoding';
+import { looksLikePem, parsePem } from '../engine/standard/pem';
 import { capabilities } from '../engine/rsa';
 
 export const PUBLIC_FORMAT = 'rsa-lab-public-v2';
@@ -42,7 +43,9 @@ export function cleanName(value: unknown, fallback?: string): string {
   if (typeof value !== 'string') fail('The name must be text.');
   const name = value.trim();
   if (!name || name.length > 60) fail('Names must be 1 to 60 characters.');
-  if (Array.from(name).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))
+  // the cloud database refuses these too, including the range 128 to 159
+  const control = (code: number) => code < 32 || (code >= 127 && code <= 159);
+  if (Array.from(name).some((c) => control(c.charCodeAt(0))))
     fail('Names cannot contain control characters.');
   return name;
 }
@@ -63,6 +66,17 @@ export function checkPublicKey(key: PublicKey): void {
   } catch {
     fail('Unsupported key size: use a teaching key (up to 64 bits) or 1024/2048 bits.');
   }
+}
+
+/**
+ * Extra checks for a public key somebody pasted or sent: a real one has an odd exponent
+ * of at least 3 and an odd modulus that is not itself prime.
+ */
+function checkImportedPublicKey(key: PublicKey): void {
+  checkPublicKey(key);
+  if (key.e < 3n || key.e % 2n === 0n) fail('The public exponent e must be odd and at least 3.');
+  if (key.n % 2n === 0n || probablePrime(key.n, 8))
+    fail('This modulus n is not a product of two odd primes, so it is not a safe RSA key.');
 }
 
 /**
@@ -101,15 +115,34 @@ function onlyFields(source: Record<string, unknown>, allowed: string[]) {
   if (extra.length) fail(`Unknown field "${extra[0]}" in the key file.`);
 }
 
-/** Parses and fully validates a public-key or key-pair file. */
+// keys made by OpenSSL and other tools. same checks as our own files
+async function parsePemKey(text: string): Promise<ParsedKey> {
+  let pem: ReturnType<typeof parsePem>;
+  try {
+    pem = parsePem(text);
+  } catch (cause) {
+    fail((cause as Error).message);
+  }
+  if (pem.kind === 'public') {
+    const key = { n: pem.n, e: pem.e };
+    checkImportedPublicKey(key);
+    return { kind: 'public', key, fingerprint: await fingerprint(key) };
+  }
+  const key = privateFromParts(pem.p, pem.q, pem.e, pem.d);
+  if (pem.n !== key.n) fail('n does not equal p * q.');
+  return { kind: 'pair', key, fingerprint: await fingerprint(key) };
+}
+
+/** Parses and fully validates a public-key or key-pair file (PEM or this app's own format). */
 export async function parseKeyFile(text: string): Promise<ParsedKey> {
+  if (looksLikePem(text)) return parsePemKey(text);
   const source = record(text);
   const name = source.name === undefined ? undefined : cleanName(source.name);
   let parsed: ParsedKey;
   if (source.format === PUBLIC_FORMAT) {
     onlyFields(source, ['format', 'name', 'bits', 'n', 'e', 'fingerprint']);
     const key = { n: integer(source, 'n'), e: integer(source, 'e') };
-    checkPublicKey(key);
+    checkImportedPublicKey(key);
     parsed = { kind: 'public', name, key, fingerprint: await fingerprint(key) };
   } else if (source.format === PAIR_FORMAT) {
     onlyFields(source, [

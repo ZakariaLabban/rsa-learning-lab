@@ -1,6 +1,8 @@
 import { disableLessonGuides } from './helpers/lessonGuides';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { deriveKey } from '../src/engine/math';
+import { privatePem } from '../src/engine/standard/pem';
 
 test.beforeEach(async ({ context }) => disableLessonGuides(context));
 
@@ -344,8 +346,9 @@ test.describe('mocked Supabase account flow', () => {
       route.fulfill({ json: [{ sync_enabled: true, data_deleted_at: null }] }),
     );
     await page.goto('/lecture/keys');
+    await page.getByText('Make a tiny practice key by hand (p, q, e)').click();
     await page.getByRole('button', { name: 'Save as one of my keys' }).click();
-    await expect(page.getByText(/It is now your active key/)).toBeVisible();
+    await expect(page.getByText(/Saved “Practice key”/)).toBeVisible();
     await page.getByRole('link', { name: /^Account:/ }).click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText(
@@ -395,12 +398,162 @@ test('a guest explicitly imports a shared public key and a revoked link stops re
   });
   await page.goto('/k/' + slug);
   await expect(page.getByRole('heading', { name: 'Shared teaching key' })).toBeVisible();
-  await expect(page.getByText(fingerprint, { exact: true })).toBeVisible();
+  // shown in groups of four, as on the other pages
+  const grouped = fingerprint.match(/.{4}/g)!.join(' ');
+  await expect(page.getByText(grouped, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add to contacts' }).click();
   await expect(page.getByRole('status')).toContainText('Contact added');
   revoked = true;
   await page.reload();
   await expect(page.getByRole('status')).toContainText('revoked');
-  await page.getByRole('link', { name: 'Back to Contacts' }).click();
+  await page.getByRole('link', { name: 'Back to your contacts' }).click();
   await expect(page.getByText('Shared teaching key', { exact: true })).toBeVisible();
+});
+
+test('a backup restores a synced key, a share link is sent with an id, sign-out can clean up', async ({
+  page,
+  context,
+}) => {
+  test.skip(process.env.RSA_MOCK_AUTH !== '1', 'Requires mocked Supabase.');
+  const { createHash } = await import('node:crypto');
+  const row = {
+    id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    name: 'Synced key',
+    n: '3233',
+    e: '17',
+    fingerprint: createHash('sha256')
+      .update('rsa-lab.key.v2 ')
+      .update(Buffer.from([0, 0, 0, 2, 12, 161, 0, 0, 0, 1, 17]))
+      .digest('hex'),
+    revision: 1,
+    updated_at: '2026-11-24T00:00:00Z',
+    deleted_at: null,
+  };
+  const progress = {
+    user_id: accountA,
+    progress: { version: 1, attempts: 0, correct: 0, streak: 0, best: 0, seen: [], topics: {} },
+    revision: 1,
+    updated_at: row.updated_at,
+    deleted_at: null,
+  };
+  let shared: Record<string, unknown> | undefined;
+  let reads = 0;
+  // every tab of this browser shares the mocked server
+  await context.addInitScript(
+    ({ authStorageKey, accountA }) => {
+      if (sessionStorage.getItem('started')) return;
+      sessionStorage.setItem('started', 'yes');
+      localStorage.setItem(
+        authStorageKey,
+        JSON.stringify({
+          access_token: 'test-access-token',
+          refresh_token: 'test-refresh-token',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: accountA, email: 'a@example.test' },
+        }),
+      );
+    },
+    { authStorageKey, accountA },
+  );
+  await context.route(`${authOrigin}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    const method = route.request().method();
+    if (pathname.endsWith('/profiles'))
+      return route.fulfill({ json: [{ sync_enabled: true, data_deleted_at: null }] });
+    if (pathname.endsWith('/public_keys')) {
+      reads++;
+      return route.fulfill({ json: [row] });
+    }
+    if (pathname.endsWith('/exam_progress')) return route.fulfill({ json: [progress] });
+    if (pathname.endsWith('/shared_keys') && method === 'POST') {
+      shared = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: [] });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/lecture/keys');
+  const card = page.locator('li.keycard').filter({ hasText: 'Synced key' });
+  await expect(card).toContainText('Private key not here');
+  await page.getByText('Import your own RSA key', { exact: true }).click();
+  await page.getByLabel('Your RSA private key').fill(privatePem(deriveKey(61n, 53n, 17n)));
+  await page.getByRole('button', { name: 'Import my key' }).click();
+  await expect(page.getByText(/Added the private key to “Synced key”/)).toBeVisible();
+  await expect(card).not.toContainText('Private key not here');
+
+  await card.getByText('Online share link').click();
+  await card.getByRole('button', { name: 'Create public-key link' }).click();
+  await expect.poll(() => shared?.id).toMatch(/^[0-9a-f-]{36}$/);
+
+  // two tabs, then the key is deleted elsewhere: this device keeps it and syncing settles
+  const other = await context.newPage();
+  await other.goto('/lecture/keys');
+  await expect(other.locator('li.keycard').filter({ hasText: 'Synced key' })).toBeVisible();
+  const settles = async () => {
+    await page.waitForTimeout(2500);
+    const before = reads;
+    await page.waitForTimeout(2500);
+    expect(reads).toBe(before);
+  };
+  await settles();
+  Object.assign(row, { revision: 2, deleted_at: '2026-11-25T00:00:00Z' });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await settles();
+  await expect(card).not.toContainText('Private key not here');
+  await other.close();
+
+  await page.getByRole('link', { name: /^Account:/ }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByLabel(/Also remove this account/).check();
+  await page.getByRole('button', { name: 'Sign out of this browser' }).click();
+  await expect(page.getByText(/were removed from this device/)).toBeVisible();
+  const left = await page.evaluate(
+    (id) =>
+      Object.keys(localStorage).filter((key) => key.startsWith(`rsa-lab.keyring:account:${id}`)),
+    accountA,
+  );
+  expect(left).toEqual([]);
+});
+
+test('a sign-out the server refuses still removes the account data when asked', async ({
+  page,
+}) => {
+  test.skip(process.env.RSA_MOCK_AUTH !== '1', 'Requires mocked Supabase.');
+  await page.addInitScript(
+    ({ authStorageKey, accountA }) => {
+      if (sessionStorage.getItem('started')) return;
+      sessionStorage.setItem('started', 'yes');
+      localStorage.setItem(
+        authStorageKey,
+        JSON.stringify({
+          access_token: 'test-access-token',
+          refresh_token: 'test-refresh-token',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: accountA, email: 'a@example.test' },
+        }),
+      );
+      localStorage.setItem(
+        `rsa-lab.keyring:account:${accountA}`,
+        JSON.stringify({ version: 1, rememberPrivate: false, activeId: null, entries: [] }),
+      );
+    },
+    { authStorageKey, accountA },
+  );
+  await page.route(`${authOrigin}/**`, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/logout')) return route.fulfill({ status: 500, json: {} });
+    if (pathname.endsWith('/profiles'))
+      return route.fulfill({ json: [{ sync_enabled: false, data_deleted_at: null }] });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByLabel(/Also remove this account/).check();
+  await page.getByRole('button', { name: 'Sign out of this browser' }).click();
+  await expect(page.getByText(/were removed from this device/)).toBeVisible();
+  await expect(page.getByText(/could not be reached/)).toBeVisible();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), `rsa-lab.keyring:account:${accountA}`),
+  ).toBeNull();
 });

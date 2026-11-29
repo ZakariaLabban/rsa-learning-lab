@@ -1,6 +1,6 @@
 import type { PublicKey } from '../engine/math';
 import { parseKeyFile } from './files';
-import type { KeyEntry, KeyringState, KeySource } from './store';
+import { isChecked, type KeyEntry, type KeyringState, type KeySource } from './store';
 
 export type Recipient = {
   label: string;
@@ -32,7 +32,7 @@ export function recipientFromEntry(entry: KeyEntry): Recipient {
     fingerprint: entry.fingerprint,
     source: entry.source,
     entryId: entry.id,
-    ...(entry.source === 'contact' ? { verified: entry.verified === true } : {}),
+    ...(entry.source === 'contact' ? { verified: isChecked(entry) } : {}),
   };
 }
 

@@ -85,7 +85,7 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
     'Each click reveals the next square or multiplication. Watch which powers are needed.',
     [
       tabs(
-        'By hand explains the squares and products. Exponentiation algorithm shows the same calculation as a lecture table.',
+        'Square and multiply can be worked in two orders. Right to left builds the powers of a first; left to right is the exponentiation algorithm and its table.',
       ),
     ],
   ),
@@ -146,7 +146,7 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
   '/lecture/small-e': calculated(
     'The same unpadded message is sent to three recipients with e = 3. Combine the ciphertexts and recover the message.',
     'You will see why a low exponent and repeated textbook messages can be a dangerous combination.',
-    'Choose a message, exponent and three moduli that share no factors. The lab calculates the ciphertexts for you. Start with the prepared example.',
+    'Choose a message, exponent and three moduli that share no factor other than 1. The lab calculates the ciphertexts for you. Start with the prepared example.',
     'Advance through the CRT combination, then the cube root. Check the recovered message against all three ciphertexts.',
   ),
   '/lecture/guessing': {
@@ -175,71 +175,40 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
     ],
   },
   '/lecture/keys': {
-    purpose: 'Make or import a key pair and choose the key you want to use elsewhere in the lab.',
-    takeaway: 'You will know which part can be shared and where private-key storage is controlled.',
+    purpose: 'Make your own key, share its public half, and save the keys of other people.',
+    takeaway: 'You will know which part can be shared and how to check that a key is genuine.',
     steps: [
       tabs(
-        'By hand is for tiny teaching keys. Generate a real key makes a larger key in this browser. Import accepts an existing key file.',
+        'My keys holds the keys you own. Other people’s keys holds the contacts you can write to.',
       ),
       read(
-        '#keys-panel .field',
-        'Make a teaching key first',
-        'Try the ready-made small primes. After the tour, make the key; it appears in Your keys, where you can name it, use it and export its public part.',
+        '[data-guide="my-keys"]',
+        'Start with your own key',
+        'Make one here. Then copy your public key and send it to someone. Never share the private key.',
       ),
       read(
-        '#lesson .lesson-content > details:last-of-type summary',
+        '[data-guide="storage"]',
         'Choose what stays on this device',
-        'Open this section to inspect private-key storage. Private keys are temporary by default. Remembering them stores them unencrypted on this device.',
-      ),
-      course,
-    ],
-  },
-  '/lecture/contacts': {
-    purpose:
-      'Exchange public keys with someone so you can lock messages for each other. Private keys are never needed to add a contact.',
-    takeaway: 'You will know how to import a public key and why comparing fingerprints matters.',
-    steps: [
-      read(
-        '#share-key',
-        'Choose a public key to share',
-        'Select your key, or a demo key. The controls below let you copy the public text, download a .pub file or show a QR code.',
-      ),
-      read(
-        '#contact-text',
-        'Add someone else’s public key',
-        'Paste the public text here, or use Choose a .pub file or the QR scanner below. Never paste a private key.',
-      ),
-      read(
-        '#contact-name',
-        'Give the contact a name',
-        'A name is just a label. After adding a contact, compare the fingerprint through a separate trusted channel before marking it verified.',
+        'Private keys are forgotten when you close the tab unless you choose to keep them. Kept keys are stored unencrypted on this device.',
       ),
       course,
     ],
   },
   '/lecture/messages': {
     purpose:
-      'Lock text or a file for a recipient, then unlock it with the matching private key. You can also attach a signature.',
-    takeaway:
-      'You will send a complete encrypted envelope and understand which key each action needs.',
+      'Lock text or a file for someone, or open a message sent to you. You can also attach a signature.',
+    takeaway: 'You will send a message, receive one, and understand which key each action needs.',
     steps: [
+      tabs('Send locks a message for someone else. Receive opens a message sent to you.'),
       read(
         '[aria-label="Send a message"] select',
-        'Choose who receives it',
-        'The selected public key locks the message. Start with the demo key Alice so you can try both sending and receiving on this device.',
-      ),
-      tabs(
-        'Choose text or a file. Small text can use RSA directly; long text and files use hybrid encryption, where AES protects the data and RSA protects the AES key.',
+        'Choose who it is for',
+        'Their public key locks the message. Practise with Alice, or choose “Add a new person” without leaving this page.',
       ),
       read(
         '#msg-text, #msg-file',
         'Prepare the message',
-        'After this tour, enter a short sample or choose a demonstration file, then lock it. The encrypted envelope can be copied to the receiving section.',
-      ),
-      read(
-        '#holder',
-        'Unlock with the matching private key',
-        'Choose the owner’s key here, paste an envelope below and unlock it. If the sender signed it, verification needs the sender’s public key.',
+        'After this tour, type a short message or pick a file, then encrypt it. “Try decrypting it” shows the other side.',
       ),
       course,
     ],
@@ -253,7 +222,7 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
       read(
         '#level',
         'Choose your practice set',
-        'Start with the lecture examples. New random numbers lets you generate a fresh quiz when you are ready.',
+        'Start with the lecture examples. When you are ready, choose easy or challenging random numbers for a fresh quiz.',
       ),
       read(
         '.answer-row',

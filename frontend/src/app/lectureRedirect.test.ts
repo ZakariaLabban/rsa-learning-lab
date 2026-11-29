@@ -14,6 +14,8 @@ describe('public lecture navigation', () => {
     expect(lectureRedirect('/account')).toBeNull();
     expect(lectureRedirect('/privacy')).toBeNull();
     expect(lectureRedirect('/lecture/gcd')).toBeNull();
+    expect(lectureRedirect('/lecture/contacts/')).toBe('/lecture/keys?tab=people');
+    expect(lectureRedirect('/contacts')).toBe('/lecture/keys?tab=people');
   });
   it('gives every public lesson a distinct introduction and a usable tour', () => {
     expect(Object.keys(LESSON_GUIDES).sort()).toEqual(LESSONS.map((lesson) => lesson.path).sort());

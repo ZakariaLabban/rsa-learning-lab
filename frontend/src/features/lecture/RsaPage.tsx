@@ -45,23 +45,28 @@ function Keys({ setup }: { setup: RsaSetup }) {
   return (
     <ol className="rsa-steps">
       <Step number={1} plain="Pick two prime numbers and keep them secret.">
-        p = <strong>{fmt(p)}</strong> and q = <strong>{fmt(q)}</strong>
+        p = <strong className="val">{fmt(p)}</strong> and q ={' '}
+        <strong className="val">{fmt(q)}</strong>
       </Step>
       <Step
         number={2}
         plain="Multiply them. This product n is public. Nobody can easily get p and q back from it when they are huge."
       >
-        n = p × q = {fmt(p)} × {fmt(q)} = <strong>{fmt(n)}</strong>
+        n = p × q = {fmt(p)} × {fmt(q)} = <strong className="val">{fmt(n)}</strong>
       </Step>
       <Step
         number={3}
-        plain="Count the numbers that share no factor with n. Only you can do this, because it needs p and q."
+        plain="Count the numbers that share no factor with n other than 1. This is easy only if you know p and q."
       >
-        φ(n) = (p − 1)(q − 1) = {fmt(p - 1n)} × {fmt(q - 1n)} = <strong>{fmt(phi)}</strong>
+        φ(n) = (p − 1)(q − 1) = {fmt(p - 1n)} × {fmt(q - 1n)} ={' '}
+        <strong className="val">{fmt(phi)}</strong>
       </Step>
-      <Step number={4} plain="Choose the public exponent e. It must share no factor with φ(n).">
+      <Step
+        number={4}
+        plain="Choose the public exponent e. It must share no factor with φ(n) other than 1."
+      >
         gcd(e, φ(n)) = gcd({fmt(e)}, {fmt(phi)}) = {fmt(setup.coprime.gcd)} ✓, so e ={' '}
-        <strong>{fmt(e)}</strong>.{' '}
+        <strong className="val">{fmt(e)}</strong>.{' '}
         <Link to="/lecture/gcd" className="see">
           How gcd works
         </Link>
@@ -70,20 +75,20 @@ function Keys({ setup }: { setup: RsaSetup }) {
         number={5}
         plain="Find the private exponent d: the number that undoes e when you multiply mod φ(n)."
       >
-        d = e<sup>−1</sup> mod {fmt(phi)} = <strong>{fmt(d)}</strong>. Check: {fmt(d)} × {fmt(e)} ={' '}
-        {fmt(d * e)} = {fmt(k)} × {fmt(phi)} + 1 ✓.{' '}
+        d = e<sup>−1</sup> mod {fmt(phi)} = <strong className="val">{fmt(d)}</strong>. Check:{' '}
+        {fmt(d)} × {fmt(e)} = {fmt(d * e)} = {fmt(k)} × {fmt(phi)} + 1 ✓.{' '}
         <Link to={`/lecture/inverse?m=${phi}&b=${e}`} className="see">
           See the table for this inverse
         </Link>
       </Step>
       <Step number={6} plain="Publish the public key. Anyone can use it to lock messages for you.">
-        PU = {'{'}e, n{'}'} = <strong>{`{${fmt(e)}, ${fmt(n)}}`}</strong>
+        PU = {'{'}e, n{'}'} = <strong className="val">{`{${fmt(e)}, ${fmt(n)}}`}</strong>
       </Step>
       <Step
         number={7}
         plain="Keep the private key secret. It is the only thing that unlocks those messages."
       >
-        PR = {'{'}d, n{'}'} = <strong>{`{${fmt(d)}, ${fmt(n)}}`}</strong>
+        PR = {'{'}d, n{'}'} = <strong className="val">{`{${fmt(d)}, ${fmt(n)}}`}</strong>
       </Step>
     </ol>
   );
@@ -260,11 +265,11 @@ export function RsaPage() {
                   n={setup.n}
                 />
                 <div className="controls nav-row">
-                  <button type="button" className="primary big" onClick={() => setPhase('decrypt')}>
-                    Next: decrypt →
-                  </button>
                   <button type="button" className="back" onClick={() => setPhase('keys')}>
                     ← Back
+                  </button>
+                  <button type="button" className="primary big" onClick={() => setPhase('decrypt')}>
+                    Next: decrypt →
                   </button>
                 </div>
               </>

@@ -1,4 +1,4 @@
-import { LessonArticle } from './parts';
+import { LessonArticle, withPowers } from './parts';
 import { useState } from 'react';
 import { crtDecrypt, crtSolve, crtSplit, type CrtDecryption, type CrtResult } from './advanced';
 import { EeaTable } from './EuclidPages';
@@ -49,8 +49,9 @@ export function CrtCards({ crt, shown, from }: { crt: CrtResult; shown: number; 
     <li key="M">
       <h3>Step 2 · M = m₁ × m₂ × …</h3>
       <p>
-        M = {crt.rows.map((row) => fmt(row.m)).join(' × ')} = <strong>{fmt(crt.M)}</strong>. The
-        answer A will be a number from 0 to {fmt(crt.M - 1n)}.
+        M = {crt.rows.map((row) => fmt(row.m)).join(' × ')} ={' '}
+        <strong className="val">{fmt(crt.M)}</strong>. The answer A will be a number from 0 to{' '}
+        {fmt(crt.M - 1n)}.
       </p>
     </li>,
     ...crt.rows.map((row, i) => (
@@ -60,12 +61,12 @@ export function CrtCards({ crt, shown, from }: { crt: CrtResult; shown: number; 
         </h3>
         <p>
           M<sub>{i + 1}</sub> = M / m<sub>{i + 1}</sub> = {fmt(crt.M)} / {fmt(row.m)} ={' '}
-          <strong>{fmt(row.Mi)}</strong>
+          <strong className="val">{fmt(row.Mi)}</strong>
         </p>
         <p>
           Inverse: M<sub>{i + 1}</sub>
           <sup>−1</sup> mod {fmt(row.m)} = {fmt(row.Mi % row.m)}
-          <sup>−1</sup> mod {fmt(row.m)} = <strong>{fmt(row.invValue)}</strong>
+          <sup>−1</sup> mod {fmt(row.m)} = <strong className="val">{fmt(row.invValue)}</strong>
         </p>
         <Collapse title="Show the Extended Euclid table for this inverse">
           <EeaTable run={row.inverse} shown={row.inverse.rows.length} />
@@ -73,7 +74,7 @@ export function CrtCards({ crt, shown, from }: { crt: CrtResult; shown: number; 
         <p>
           c<sub>{i + 1}</sub> = M<sub>{i + 1}</sub> × (M<sub>{i + 1}</sub>
           <sup>−1</sup> mod m<sub>{i + 1}</sub>) = {fmt(row.Mi)} × {fmt(row.invValue)} ={' '}
-          <strong>{fmt(row.c)}</strong>
+          <strong className="val">{fmt(row.c)}</strong>
         </p>
       </li>
     )),
@@ -88,7 +89,8 @@ export function CrtCards({ crt, shown, from }: { crt: CrtResult; shown: number; 
         ))}
       </ul>
       <p>
-        Sum = {fmt(crt.sum)}, and {fmt(crt.sum)} mod {fmt(crt.M)} = <strong>{fmt(crt.A)}</strong>
+        Sum = {fmt(crt.sum)}, and {fmt(crt.sum)} mod {fmt(crt.M)} ={' '}
+        <strong className="val">{fmt(crt.A)}</strong>
       </p>
     </li>,
   ];
@@ -225,7 +227,7 @@ function CrtSteps({ crt, from, A }: { crt: CrtResult; from: string; A: bigint | 
       <CrtCards crt={crt} shown={steps.shown} from={from} />
       {steps.done && (
         <p className="result">
-          A ≡ <strong>{fmt(crt.A)}</strong> (mod {fmt(crt.M)})
+          A ≡ <strong className="val">{fmt(crt.A)}</strong> (mod {fmt(crt.M)})
           {A !== null && A % crt.M === crt.A && (
             <>
               {' '}
@@ -255,12 +257,13 @@ function DecryptCards({ run, shown }: { run: CrtDecryption; shown: number }) {
           Step {2 + i} · Decrypt mod {i === 0 ? 'p' : 'q'} = {fmt(part.prime)}
         </h3>
         <p>
-          C mod {fmt(part.prime)} = {fmt(C)} mod {fmt(part.prime)} = <strong>{fmt(part.cr)}</strong>
+          C mod {fmt(part.prime)} = {fmt(C)} mod {fmt(part.prime)} ={' '}
+          <strong className="val">{fmt(part.cr)}</strong>
         </p>
         <p>
           Fermat says a<sup>{fmt(part.prime - 1n)}</sup> = 1 (mod {fmt(part.prime)}), so the
           exponent can be shortened: d mod ({i === 0 ? 'p' : 'q'} − 1) = {fmt(d)} mod{' '}
-          {fmt(part.prime - 1n)} = <strong>{fmt(d % (part.prime - 1n))}</strong>
+          {fmt(part.prime - 1n)} = <strong className="val">{fmt(d % (part.prime - 1n))}</strong>
           {part.exponentAdjusted && ` (0, so we use ${fmt(part.prime - 1n)})`}.
         </p>
         {part.run ? (
@@ -268,7 +271,7 @@ function DecryptCards({ run, shown }: { run: CrtDecryption; shown: number }) {
             <p>
               M<sub>{i === 0 ? 'p' : 'q'}</sub> ={' '}
               <Pow base={fmt(part.cr)} exp={fmt(part.exponent)} /> mod {fmt(part.prime)} ={' '}
-              <strong>{fmt(part.value)}</strong>
+              <strong className="val">{fmt(part.value)}</strong>
             </p>
             <Collapse title="Show how this power is calculated">
               <HandMethod run={part.run} />
@@ -301,25 +304,25 @@ function DecryptCards({ run, shown }: { run: CrtDecryption; shown: number }) {
           </li>
           <li>
             M<sub>{i + 1}</sub> = M / m<sub>{i + 1}</sub> = {fmt(n)} / {fmt(row.m)} ={' '}
-            <strong>{fmt(row.Mi)}</strong>
+            <strong className="val">{fmt(row.Mi)}</strong>
           </li>
           <li>
             M<sub>{i + 1}</sub>
-            <sup>−1</sup> mod {fmt(row.m)} = <strong>{fmt(row.invValue)}</strong>
+            <sup>−1</sup> mod {fmt(row.m)} = <strong className="val">{fmt(row.invValue)}</strong>
           </li>
           <li>
             c<sub>{i + 1}</sub> = M<sub>{i + 1}</sub> × {fmt(row.invValue)} = {fmt(row.Mi)} ×{' '}
-            {fmt(row.invValue)} = <strong>{fmt(row.c)}</strong>
+            {fmt(row.invValue)} = <strong className="val">{fmt(row.c)}</strong>
           </li>
           <li>
             a<sub>{i + 1}</sub> × c<sub>{i + 1}</sub> = {fmt(row.a)} × {fmt(row.c)} ={' '}
-            <strong>{fmt(row.term)}</strong>
+            <strong className="val">{fmt(row.term)}</strong>
           </li>
         </ul>
       ))}
       <p>
         M = ({run.combine.rows.map((row) => fmt(row.term)).join(' + ')}) mod {fmt(n)} ={' '}
-        <strong>{fmt(run.M)}</strong>
+        <strong className="val">{fmt(run.M)}</strong>
       </p>
     </li>,
   ];
@@ -343,9 +346,11 @@ function DecryptSteps({ run }: { run: CrtDecryption }) {
       <DecryptCards run={run} shown={steps.shown} />
       {steps.done && (
         <p className="result">
-          M = <strong>{fmt(run.M)}</strong>.{' '}
+          M = <strong className="val">{fmt(run.M)}</strong>.{' '}
           {run.M === direct
-            ? `Direct decryption ${fmt(run.C)}^${fmt(run.d)} mod ${fmt(run.n)} gives the same ${fmt(direct)}. ✓`
+            ? withPowers(
+                `Direct decryption ${fmt(run.C)}^(${fmt(run.d)}) mod ${fmt(run.n)} gives the same ${fmt(direct)}. ✓`,
+              )
             : 'Something is wrong: the two methods disagree.'}
         </p>
       )}
@@ -403,7 +408,8 @@ export function CrtPage() {
       <LessonHeader title="Chinese Remainder Theorem" />
       <Idea>
         A number A below M = m₁m₂…mₖ is completely described by its remainders (a₁, a₂, …, aₖ) when
-        the mᵢ share no factors. We can work with the small moduli separately, then rebuild A.
+        no two mᵢ share a factor other than 1. We can work with the small moduli separately, then
+        rebuild A.
       </Idea>
       <SlideRef>
         ch08 “Chinese Remainder Theorem” (two slides) and ch09 “Efficient Decryption”.

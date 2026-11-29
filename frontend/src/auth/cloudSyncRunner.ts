@@ -59,6 +59,14 @@ function isRetryableSyncConflict(error: unknown) {
   );
 }
 
+// the database said no to this one row (a limit or a rule). other rows can still sync.
+// a duplicate id (23505) is a race, which a retry settles
+function isRefusedRow(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return false;
+  const code = String(error.code);
+  return code.startsWith('23') && code !== '23505';
+}
+
 type SyncSection = 'publicKeys' | 'contacts';
 
 function keyValue(row: CloudEntity<CloudPublicKey>): CloudPublicKey {
@@ -113,7 +121,8 @@ async function runSection<T extends { id: string }>(args: {
     revision: number,
     value: T & { deleted_at: string | null },
   ) => Promise<CloudEntity<T> | null>;
-}): Promise<{ values: T[]; bases: Record<string, SyncEntityBase> }> {
+}): Promise<{ values: T[]; bases: Record<string, SyncEntityBase>; refused: number }> {
+  let refused = 0;
   const local = new Map(args.localValues.map((value) => [value.id, value]));
   const remote = new Map(args.remoteRows.map((row) => [row.id, row]));
   const values = new Map<string, T>();
@@ -143,37 +152,45 @@ async function runSection<T extends { id: string }>(args: {
     });
 
     if (decision.kind === 'push') {
-      if (decision.value === null) {
-        if (!remoteRow || remoteRow.deleted_at !== null) continue;
-        const tombstoneValue = {
-          ...remoteValue,
-          deleted_at: '1970-01-01T00:00:00.000Z',
-        } as T & { deleted_at: string | null };
-        const updated = await args.update(
-          id,
-          decision.baseRevision ?? remoteRow.revision,
-          tombstoneValue,
-        );
-        if (!updated) throw new SyncRevisionConflict();
-        const deletedValue = args.toValue(updated);
-        bases[id] = baseFor(updated, deletedValue, args.hash)!;
-        continue;
-      }
+      try {
+        if (decision.value === null) {
+          if (!remoteRow || remoteRow.deleted_at !== null) continue;
+          const tombstoneValue = {
+            ...remoteValue,
+            deleted_at: '1970-01-01T00:00:00.000Z',
+          } as T & { deleted_at: string | null };
+          const updated = await args.update(
+            id,
+            decision.baseRevision ?? remoteRow.revision,
+            tombstoneValue,
+          );
+          if (!updated) throw new SyncRevisionConflict();
+          const deletedValue = args.toValue(updated);
+          bases[id] = baseFor(updated, deletedValue, args.hash)!;
+          continue;
+        }
 
-      const activeValue = decision.value;
-      let saved: CloudEntity<T> | null;
-      if (decision.baseRevision !== null) {
-        saved = await args.update(id, decision.baseRevision, {
-          ...activeValue,
-          deleted_at: null,
-        } as T & { deleted_at: string | null });
-      } else {
-        saved = await args.insert(activeValue);
+        const activeValue = decision.value;
+        let saved: CloudEntity<T> | null;
+        if (decision.baseRevision !== null) {
+          saved = await args.update(id, decision.baseRevision, {
+            ...activeValue,
+            deleted_at: null,
+          } as T & { deleted_at: string | null });
+        } else {
+          saved = await args.insert(activeValue);
+        }
+        if (!saved) throw new SyncRevisionConflict();
+        const savedValue = args.toValue(saved);
+        values.set(id, savedValue);
+        bases[id] = baseFor(saved, savedValue, args.hash)!;
+      } catch (error) {
+        if (!isRefusedRow(error)) throw error;
+        // keep it on this device and try again next time
+        refused++;
+        if (decision.value !== null) values.set(id, decision.value);
+        if (base) bases[id] = base;
       }
-      if (!saved) throw new SyncRevisionConflict();
-      const savedValue = args.toValue(saved);
-      values.set(id, savedValue);
-      bases[id] = baseFor(saved, savedValue, args.hash)!;
       continue;
     }
 
@@ -194,7 +211,7 @@ async function runSection<T extends { id: string }>(args: {
     }
   }
 
-  return { values: [...values.values()], bases };
+  return { values: [...values.values()], bases, refused };
 }
 
 function isEmptyProgress(value: PracticeProgress) {
@@ -214,7 +231,7 @@ export async function synchronizePublicData(args: {
   checkpoint: SyncCheckpoint;
   importSelection?: LocalImportSelection;
   gateway: SyncGateway;
-}): Promise<{ local: PublicSnapshot; checkpoint: SyncCheckpoint }> {
+}): Promise<{ local: PublicSnapshot; checkpoint: SyncCheckpoint; refused: number }> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const remote = await args.gateway.load(args.accountId);
     try {
@@ -345,6 +362,7 @@ export async function synchronizePublicData(args: {
           practiceProgress: progress,
         },
         checkpoint,
+        refused: keys.refused + contacts.refused,
       };
     } catch (error) {
       if (!isRetryableSyncConflict(error) || attempt === 2) throw error;

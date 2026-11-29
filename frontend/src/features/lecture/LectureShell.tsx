@@ -5,7 +5,6 @@ import { Moon, PanelLeft, Sun } from 'lucide-react';
 import { useLabTheme } from '../../app/LabTheme';
 import { LessonGuide } from './LessonGuide';
 import { BroadcastPage, FactoringPage, GuessingPage } from './AttackPages';
-import { ContactsPage } from './ContactsPage';
 import { CrtPage } from './CrtPage';
 import { GcdPage, InversePage } from './EuclidPages';
 import { KeysPage } from './KeysPage';
@@ -36,7 +35,6 @@ const ELEMENTS: Record<string, ReactNode> = {
   '/lecture/small-e': <BroadcastPage />,
   '/lecture/guessing': <GuessingPage />,
   '/lecture/keys': <KeysPage />,
-  '/lecture/contacts': <ContactsPage />,
   '/lecture/messages': <MessagesPage />,
   '/lecture/practice': <PracticePage />,
 };
@@ -86,7 +84,7 @@ function Home() {
           Start with lesson 1 →
         </Link>
         <span className="note">
-          New to RSA? Follow the clauses in order. Already know some? Jump in anywhere.
+          New to RSA? Follow the lessons in order. Already know some? Jump in anywhere.
         </span>
       </div>
       <h2 className="contents-title">Contents</h2>
@@ -147,10 +145,7 @@ function LessonNav({ path }: { path: string }) {
     <>
       {lesson.practice && (
         <aside className="try-it" aria-label="Try it yourself">
-          <div>
-            <strong>Your turn</strong>
-            <span>Check that you got it with a question on this topic.</span>
-          </div>
+          <span>Check that you got it.</span>
           <Link to={`/lecture/practice?q=${lesson.practice}`} className="button">
             Try a practice question →
           </Link>
@@ -191,6 +186,8 @@ export function LectureShell() {
       return true;
     }
   });
+  // the page guide button sits in the header, so it never covers the lesson
+  const [guideSlot, setGuideSlot] = useState<HTMLSpanElement | null>(null);
   const toggleRail = () => {
     const next = !railOpen;
     setRailOpen(next);
@@ -231,6 +228,7 @@ export function LectureShell() {
           RSA Lab
         </Link>
         <span className="tagline">Learn RSA step by step</span>
+        <span className="guide-slot" ref={setGuideSlot} />
         <AccountLink />
         <button
           type="button"
@@ -271,7 +269,7 @@ export function LectureShell() {
           </footer>
         </main>
       </div>
-      <LessonGuide key={current} path={current} />
+      <LessonGuide key={current} path={current} slot={guideSlot} />
     </div>
   );
 }

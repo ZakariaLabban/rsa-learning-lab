@@ -84,3 +84,45 @@ it('pulls a contact saved by another tab instead of deleting it', async () => {
   });
   expect(updates).toEqual(['1970-01-01T00:00:00.000Z']);
 });
+
+it('syncs the other rows when the cloud refuses one', async () => {
+  const contact = (letter: string) => ({
+    id: `${letter.repeat(8)}-${letter.repeat(4)}-4${letter.repeat(3)}-8${letter.repeat(3)}-${letter.repeat(12)}`,
+    name: letter,
+    n: '3233',
+    e: '17',
+    fingerprint: 'example',
+    verified: false,
+  });
+  const saved: string[] = [];
+  const gateway: SyncGateway = {
+    load: async () => ({ publicKeys: [], contacts: [], practiceProgress: null }),
+    insertPublicKey: async () => null,
+    updatePublicKey: async () => null,
+    insertContact: async (_owner, value) => {
+      if (value.name === 'a') throw Object.assign(new Error('refused'), { code: '23514' });
+      saved.push(value.name);
+      return { ...value, revision: 1, deleted_at: null, updated_at: 'now' };
+    },
+    updateContact: async () => null,
+    insertPracticeProgress: async (user_id, progress) => ({
+      user_id,
+      progress,
+      revision: 1,
+      deleted_at: null,
+      updated_at: 'now',
+    }),
+    updatePracticeProgress: async () => null,
+  };
+  const contacts = [contact('a'), contact('b')];
+  const result = await synchronizePublicData({
+    accountId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    local: { publicKeys: [], contacts, practiceProgress: emptyProgress() },
+    checkpoint: emptySyncCheckpoint(),
+    gateway,
+  });
+  expect(saved).toEqual(['b']);
+  expect(result.refused).toBe(1);
+  expect(result.local.contacts.map((item) => item.name).sort()).toEqual(['a', 'b']);
+  expect(Object.keys(result.checkpoint.contacts)).toEqual([contacts[1].id]);
+});

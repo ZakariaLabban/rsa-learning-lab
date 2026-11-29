@@ -47,7 +47,12 @@ function Experiences() {
       </Suspense>
     );
   const redirect = lectureRedirect(pathname);
-  if (redirect) return <Navigate replace to={`${redirect}${search}${hash}`} />;
+  if (redirect) {
+    // the target may have its own query, so the two are joined
+    const [path, query] = redirect.split('?');
+    const joined = [query, search.slice(1)].filter(Boolean).join('&');
+    return <Navigate replace to={`${path}${joined ? `?${joined}` : ''}${hash}`} />;
+  }
   const page = pathname.startsWith('/k/') ? (
     <SharedKeyPage />
   ) : /^\/account\/?$/i.test(pathname) ? (
@@ -89,13 +94,23 @@ function Profile({ accountId }: { accountId: string | null }) {
     const clearKey = localClearKey(accountId);
     const reloadAfterClear = (event: StorageEvent) => {
       if (event.key === clearKey || event.key === null) {
+        // the data is gone on purpose, so the reload must not ask about unsaved keys
+        store.resetAfterClear();
         window.location.reload();
       } else {
-        store.observePrivatePreference(event.key);
+        store.observeStorage(event.key);
       }
     };
+    // closing the tab would lose a private key that is not saved
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      if (store.hasUnsavedPrivateKey()) event.preventDefault();
+    };
     window.addEventListener('storage', reloadAfterClear);
-    return () => window.removeEventListener('storage', reloadAfterClear);
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => {
+      window.removeEventListener('storage', reloadAfterClear);
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
+    };
   }, [accountId, store]);
 
   return (
@@ -127,6 +142,10 @@ function ActiveProfile() {
     return (
       <main>
         <p role="status">Checking your session…</p>
+        <p>
+          If you are offline or this takes long, continue as a guest. Your account’s data stays on
+          this device.
+        </p>
         <button type="button" onClick={() => setGuestOverride(true)}>
           Continue as guest
         </button>

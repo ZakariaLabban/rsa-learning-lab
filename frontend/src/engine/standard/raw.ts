@@ -1,0 +1,101 @@
+// plain RSA ciphertext as base64: just the bytes C, with nothing added.
+// OpenSSL reads this directly
+import { decryptCrt, i2osp, os2ip, type PrivateKey, type PublicKey } from '../math';
+import { concat, equalBytes, fromBase64, fromHex, toBase64 } from '../encoding';
+import {
+  capabilities,
+  MAX_TEXTBOOK_BLOCKS,
+  oaepDecrypt,
+  oaepEncrypt,
+  textbookEncryptBytes,
+  type BasicMode,
+} from '../rsa';
+
+export async function sealRaw(key: PublicKey, data: Uint8Array, mode: BasicMode) {
+  if (mode === 'textbook' && data.length) {
+    // the numbers carry no length, so zero bytes at the start of the last block would vanish
+    const size = capabilities(key).width - 1;
+    if (data[Math.floor((data.length - 1) / size) * size] === 0)
+      throw new RangeError(
+        'Textbook RSA would lose a zero byte in this message. Use the hybrid or OAEP method.',
+      );
+  }
+  const blocks = mode === 'oaep' ? [await oaepEncrypt(key, data)] : textbookEncryptBytes(key, data);
+  return toBase64(concat(...blocks));
+}
+
+const MAX_RAW_BYTES = MAX_TEXTBOOK_BLOCKS * 256;
+
+// accepts base64 (line breaks allowed, as OpenSSL writes them) or hexadecimal
+export function rawBytes(value: string): Uint8Array {
+  const packed = value.replace(/\s+/g, '');
+  if (!packed) throw new Error('Paste the encrypted text first.');
+  try {
+    if (/^[0-9a-fA-F]+$/.test(packed) && packed.length % 2 === 0 && packed.length >= 64)
+      return fromHex(packed);
+    const plain = packed.replace(/-/g, '+').replace(/_/g, '/');
+    return fromBase64(plain.padEnd(Math.ceil(plain.length / 4) * 4, '='), MAX_RAW_BYTES);
+  } catch (cause) {
+    throw new Error('This is not a complete encrypted message. Copy all of it.', { cause });
+  }
+}
+
+// textbook blocks carry no check, so we only accept an answer that looks like a message:
+// every block starts with a zero byte and the whole result is readable text
+function textbook(key: PrivateKey, data: Uint8Array): Uint8Array | null {
+  const { width, textbookText } = capabilities(key);
+  if (!textbookText) return null;
+  const chunks: Uint8Array[] = [];
+  for (let at = 0; at < data.length; at += width) {
+    const c = os2ip(data.subarray(at, at + width));
+    if (c >= key.n) return null;
+    const m = decryptCrt(c, key).value;
+    if (m >= 1n << BigInt(8 * (width - 1))) return null;
+    let chunk = i2osp(m, width - 1);
+    if (at + width >= data.length) {
+      // the last block can be shorter than the others
+      const first = chunk.findIndex((byte) => byte !== 0);
+      chunk = chunk.subarray(first < 0 ? chunk.length : first);
+    }
+    chunks.push(chunk);
+  }
+  const result = concat(...chunks);
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(result);
+  } catch {
+    return null;
+  }
+  return result;
+}
+
+export async function openRaw<K extends PrivateKey>(
+  value: string,
+  keys: readonly K[],
+): Promise<{ data: Uint8Array; mode: BasicMode; key: K }> {
+  const data = rawBytes(value);
+  const fitting = keys.filter((key) => data.length % capabilities(key).width === 0);
+  // padding can be checked, so every key gets an OAEP try before textbook is considered
+  for (const key of fitting) {
+    if (!capabilities(key).oaep || data.length !== capabilities(key).width) continue;
+    try {
+      return { data: await oaepDecrypt(key, data), mode: 'oaep', key };
+    } catch {
+      // not this key, or not OAEP
+    }
+  }
+  const answers: { data: Uint8Array; mode: BasicMode; key: K }[] = [];
+  for (const key of fitting) {
+    const result = textbook(key, data);
+    if (result && !answers.some((answer) => equalBytes(answer.data, result)))
+      answers.push({ data: result, mode: 'textbook', key });
+  }
+  if (answers.length === 1) return answers[0];
+  // textbook RSA has no check, so with two readable answers we cannot tell which is right
+  if (answers.length > 1)
+    throw new Error(
+      'More than one of your keys gives readable text, and textbook RSA cannot tell which is right. Choose one under “Choose the private key”.',
+    );
+  throw new Error(
+    'None of your private keys can open this. Check that it was encrypted for one of your keys and copied completely.',
+  );
+}

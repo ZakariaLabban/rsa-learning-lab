@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { lookupSharedKey } from '../../lib/supabase';
-import { useKeyringStore } from '../../keyring';
+import { groupFingerprint } from '../../engine/encoding';
+import { KeyFileError, useKeyringStore } from '../../keyring';
 import { parseContact } from './model';
 import { shareSlug } from './ShareLinks';
 import '../lecture/standard.css';
@@ -20,6 +21,10 @@ function SharedKey({ path }: { path: string }) {
   );
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Shared public key · RSA Lab';
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
@@ -61,8 +66,13 @@ function SharedKey({ path }: { path: string }) {
       setStatus(
         'Contact added. Compare the fingerprint with its owner before marking it verified.',
       );
-    } catch {
-      setStatus('Could not add this contact. Check your connection and try again.');
+    } catch (cause) {
+      // say the real reason, such as the key being saved already
+      setStatus(
+        cause instanceof KeyFileError
+          ? cause.message
+          : 'Could not add this contact. Check your connection and try again.',
+      );
     } finally {
       setBusy(false);
     }
@@ -71,12 +81,15 @@ function SharedKey({ path }: { path: string }) {
   return (
     <div className="lecture">
       <main>
-        <Link to="/lecture/contacts">Back to Contacts</Link>
+        <Link to="/lecture/keys?tab=people">Back to your contacts</Link>
         <h1>Shared public key</h1>
         {key && (
           <>
             <h2>{key.name}</h2>
-            <p className="num wrap">{key.fingerprint}</p>
+            <p className="fingerprint">
+              <span>Fingerprint</span>
+              <code>{groupFingerprint(key.fingerprint)}</code>
+            </p>
             <p>
               Anyone can choose this display name. Compare the fingerprint with its owner before
               trusting the key.
@@ -92,6 +105,11 @@ function SharedKey({ path }: { path: string }) {
           </>
         )}
         <p role="status">{status}</p>
+        {added && (
+          <p>
+            <Link to="/lecture/messages">Lock a message for them</Link>
+          </p>
+        )}
       </main>
     </div>
   );

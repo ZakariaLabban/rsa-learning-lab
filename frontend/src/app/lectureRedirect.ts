@@ -13,7 +13,9 @@ const destinations: Record<string, string> = {
   '/learn/why-rsa-works': 'why',
   '/learn/example': 'rsa',
   '/learn/practice': 'practice',
-  '/contacts': 'contacts',
+  '/contacts': 'keys?tab=people',
+  // contacts now live on the keys page
+  '/lecture/contacts': 'keys?tab=people',
   '/files': 'messages',
   '/experiments': 'practice',
   '/break/factoring': 'factoring',

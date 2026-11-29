@@ -1,4 +1,4 @@
-import { StepControls, useSteps } from './parts';
+import { StepControls, useSteps, withPowers } from './parts';
 
 // small icons
 // key icon, filled = private key
@@ -226,11 +226,20 @@ export function RsaFlow({
   // shrink big numbers so they fit in the box, cut the really long ones
   const long = (value: string) => (value.length > 14 ? `${value.slice(0, 13)}…` : value);
   const fit = (value: string) => Math.max(11, Math.min(26, 88 / (0.62 * long(value).length)));
-  const encryptText = `M^${e} mod ${n}`;
-  const decryptText = `C^${d} mod ${n}`;
-  // if the label is too long just show the letters
-  const encryptShown = encryptText.length > 11 ? 'M^e mod n' : encryptText;
-  const decryptShown = decryptText.length > 11 ? 'C^d mod n' : decryptText;
+  // svg text has no <sup>, so the exponent is lifted by hand
+  const operation = (base: string, exponent: string, letter: string) => {
+    // if the label is too long just show the letters
+    const short = `${base}${exponent} mod ${n}`.length > 10;
+    return (
+      <>
+        {base}
+        <tspan dy="-0.45em" fontSize="0.75em">
+          {short ? letter : exponent}
+        </tspan>
+        <tspan dy="0.34em"> mod {short ? 'n' : n}</tspan>
+      </>
+    );
+  };
   return (
     <figure className="fig">
       <div
@@ -239,7 +248,12 @@ export function RsaFlow({
         role="group"
         aria-label="Figure, scrolls sideways on narrow screens"
       >
-        <svg className="art rsaflow" viewBox="0 0 640 150" role="img" aria-label={label}>
+        <svg
+          className="art rsaflow"
+          viewBox="0 0 640 150"
+          role="img"
+          aria-label={label.replace(/\^(\w)/g, ' to the power $1')}
+        >
           {/* tokens */}
           <g className="token on">
             <rect x="6" y="54" width="104" height="58" />
@@ -291,7 +305,7 @@ export function RsaFlow({
               public key
             </text>
             <text x="158" y="40" className="n">
-              {encryptShown}
+              {operation('M', e, 'e')}
             </text>
           </g>
           <g className={`op ${phase === 'decrypt' ? 'now' : unlockOn ? 'past' : ''}`}>
@@ -303,7 +317,7 @@ export function RsaFlow({
               private key
             </text>
             <text x="420" y="40" className="n">
-              {decryptShown}
+              {operation('C', d, 'd')}
             </text>
           </g>
 
@@ -318,7 +332,7 @@ export function RsaFlow({
         </svg>
       </div>
       <figcaption>
-        <b>Figure 2.1.</b> {label}
+        <b>Figure 2.1.</b> {withPowers(label)}
       </figcaption>
     </figure>
   );

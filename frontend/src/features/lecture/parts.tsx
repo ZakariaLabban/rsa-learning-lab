@@ -14,24 +14,57 @@ import type { PowerResult } from './model';
 import { WORDS, type WordKey } from './words';
 
 // Keep reference notes in their own column instead of floating them out of the article.
-export function LessonArticle({ children }: { children: ReactNode }) {
+// tool pages (keys, messages) are not maths lessons, so their digits stay in the text font
+export function LessonArticle({ children, tool }: { children: ReactNode; tool?: boolean }) {
   const items = Children.toArray(children);
   const isNote = (child: ReactNode) =>
     isValidElement(child) &&
     (child.type === UsedFor || child.type === SlideRef || child.type === Words);
   const notes = items.filter(isNote);
   return (
-    <article className="lesson-article">
+    <article className={`lesson-article ${tool ? 'tool' : 'maths'}`}>
       <div className="lesson-content">{items.filter((child) => !isNote(child))}</div>
       {notes.length > 0 && (
         <aside className="lesson-notes" aria-label="Lesson reference">
-          <h2 className="notes-title">Lesson reference</h2>
+          <h2 className="visually">Lesson reference</h2>
           {notes}
         </aside>
       )}
     </article>
   );
 }
+
+// turns "M^e mod n" into M with a small raised e. brackets after ^ group a long exponent
+export function withPowers(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let rest = text;
+  for (let at = rest.indexOf('^'); at >= 0; at = rest.indexOf('^')) {
+    parts.push(rest.slice(0, at));
+    rest = rest.slice(at + 1);
+    let exponent: string, used: number;
+    if (rest.startsWith('(')) {
+      let open = 0,
+        end = 0;
+      for (; end < rest.length; end++) {
+        if (rest[end] === '(') open++;
+        else if (rest[end] === ')' && --open === 0) break;
+      }
+      exponent = rest.slice(1, end);
+      used = end + 1;
+    } else {
+      exponent = /^(φ\(n\)|\d+|\p{L})/u.exec(rest)?.[0] ?? '';
+      used = exponent.length;
+    }
+    parts.push(<sup key={parts.length}>{withPowers(exponent)}</sup>);
+    rest = rest.slice(used);
+  }
+  parts.push(rest);
+  return <>{parts}</>;
+}
+
+// the numbers in a line such as "p = 17, q = 11" stand out from their names
+const withNumbers = (text: string) =>
+  text.split(/(\d+)/).map((part, index) => (index % 2 ? <b key={index}>{part}</b> : part));
 
 // minus sign like in the slides
 export const fmt = (value: bigint | number) => String(value).replace('-', '−');
@@ -99,6 +132,9 @@ export function StepControls({
   const dense = steps.total > 16;
   return (
     <div className="controls steps-bar" role="group" aria-label="Step controls">
+      <button type="button" className="back" onClick={steps.back} disabled={steps.shown <= 1}>
+        ← Back
+      </button>
       <button
         type="button"
         className="primary big"
@@ -107,9 +143,6 @@ export function StepControls({
         aria-disabled={steps.done}
       >
         {steps.done ? 'Finished' : 'Next step →'}
-      </button>
-      <button type="button" className="back" onClick={steps.back} disabled={steps.shown <= 1}>
-        ← Back
       </button>
       <span className="counter" aria-live="polite">
         {label} {steps.shown} of {steps.total}
@@ -149,16 +182,30 @@ export function Collapse({
   children,
   open = false,
   className = '',
+  lazy = false,
 }: {
   title: ReactNode;
   children: ReactNode;
   open?: boolean;
   className?: string;
+  // build the content only once it is opened
+  lazy?: boolean;
 }) {
+  const [opened, setOpened] = useState(open);
   return (
-    <details className={`collapse ${className}`} open={open}>
+    <details
+      className={`collapse ${className}`}
+      open={open}
+      onToggle={
+        lazy
+          ? (event) => {
+              if (event.currentTarget.open) setOpened(true);
+            }
+          : undefined
+      }
+    >
       <summary>{title}</summary>
-      <div className="collapse-body">{children}</div>
+      <div className="collapse-body">{(!lazy || opened) && children}</div>
     </details>
   );
 }
@@ -166,9 +213,9 @@ export function Collapse({
 // which slides this topic comes from
 export function SlideRef({ children }: { children: ReactNode }) {
   return (
-    <p className="slide-ref">
-      <strong>In the lecture:</strong> {children}
-    </p>
+    <Collapse title="In the lecture" className="slide-ref">
+      <p>{children}</p>
+    </Collapse>
   );
 }
 
@@ -219,42 +266,45 @@ export function Procedure({
   // line numbers in use now (start at 1)
   active: number[];
 }) {
+  const [wide] = useState(() => window.matchMedia?.('(min-width: 700px)').matches ?? true);
   return (
     <section className="procedure" aria-label={`Procedure: ${name}`}>
-      <header>
-        <span className="id">{id}</span>
-        {name}
-      </header>
-      {(input || output) && (
-        <dl>
-          {input && (
-            <div>
-              <dt>Input</dt>
-              <dd>{input}</dd>
-            </div>
-          )}
-          {output && (
-            <div>
-              <dt>Output</dt>
-              <dd>{output}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-      <ol>
-        {lines.map((line, index) => {
-          const on = active.includes(index + 1);
-          return (
-            <li key={index} className={on ? 'on' : ''} aria-current={on ? 'step' : undefined}>
-              <span className="mark" aria-hidden="true" />
-              <span className="n">{index + 1}</span>
-              <span className="body" style={{ ['--depth' as string]: line.depth ?? 0 }}>
-                {line.text}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <details open={wide}>
+        <summary>
+          <span className="id">{id}</span>
+          {name}
+        </summary>
+        {(input || output) && (
+          <dl>
+            {input && (
+              <div>
+                <dt>Input</dt>
+                <dd>{input}</dd>
+              </div>
+            )}
+            {output && (
+              <div>
+                <dt>Output</dt>
+                <dd>{output}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        <ol>
+          {lines.map((line, index) => {
+            const on = active.includes(index + 1);
+            return (
+              <li key={index} className={on ? 'on' : ''} aria-current={on ? 'step' : undefined}>
+                <span className="mark" aria-hidden="true" />
+                <span className="n">{index + 1}</span>
+                <span className="body" style={{ ['--depth' as string]: line.depth ?? 0 }}>
+                  {line.text}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </details>
     </section>
   );
 }
@@ -325,7 +375,7 @@ export function InputForm({
       <div className="numbers-bar" data-guide="numbers">
         <span className="using">
           <small>Numbers used</small>
-          {summary}
+          <span>{typeof summary === 'string' ? withNumbers(summary) : summary}</span>
         </span>
         <button type="button" onClick={() => setOpen(true)}>
           Change the numbers
@@ -370,9 +420,9 @@ export function InputForm({
 // why this lesson matters for RSA
 export function UsedFor({ children }: { children: ReactNode }) {
   return (
-    <p className="used-for">
-      <strong>Why you need it:</strong> {children}
-    </p>
+    <Collapse title="Why you need it" className="used-for">
+      <p>{children}</p>
+    </Collapse>
   );
 }
 
@@ -384,7 +434,7 @@ export function Words({ terms }: { terms: WordKey[] }) {
         {terms.map((key) => (
           <div key={key}>
             <dt>{WORDS[key].term}</dt>
-            <dd>{WORDS[key].meaning}</dd>
+            <dd>{withPowers(WORDS[key].meaning)}</dd>
           </div>
         ))}
       </dl>
@@ -469,11 +519,20 @@ export function HandMethod({ run, shown = Infinity }: { run: PowerResult; shown?
 }
 
 // copy button, tells you if the clipboard is blocked
-export function CopyText({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyText({
+  value,
+  label = 'Copy',
+  className,
+}: {
+  value: string;
+  label?: string;
+  className?: string;
+}) {
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   return (
     <button
       type="button"
+      className={className}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value);

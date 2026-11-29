@@ -1,4 +1,4 @@
-import { LessonArticle } from './parts';
+import { LessonArticle, withPowers } from './parts';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parseWhole, power, type PowerResult } from './model';
@@ -106,11 +106,15 @@ function LectureSteps({ run }: { run: PowerResult }) {
   ];
   return (
     <>
+      <p className="lead small">
+        <b>Left to right,</b> as in the course table: start with f = 1 and read the bits of b from
+        the left. Square at every bit, and also multiply by a when the bit is 1.
+      </p>
       <Procedure
         id="Algorithm 1.3"
         name="EXPONENTIATION(a, b, n)"
         input="a, the bits bₖ … b₀ of b, and n"
-        output="a^b mod n"
+        output={withPowers('a^b mod n')}
         active={active}
         lines={[
           { text: 'c = 0 ; f = 1' },
@@ -129,8 +133,8 @@ function LectureSteps({ run }: { run: PowerResult }) {
       {steps.done && (
         <p className="result">
           <Pow base={fmt(run.a)} exp={fmt(run.exponent)} /> mod {fmt(run.n)} ={' '}
-          <strong>{fmt(run.result)}</strong>, and c = {fmt(run.steps[run.steps.length - 1].c)} is
-          the exponent.
+          <strong className="val">{fmt(run.result)}</strong>, and c ={' '}
+          {fmt(run.steps[run.steps.length - 1].c)} is the exponent.
         </p>
       )}
     </>
@@ -143,7 +147,7 @@ function HandSteps({ run }: { run: PowerResult }) {
   return (
     <>
       <p className="lead small">
-        The same calculation as you would do it on paper: write the powers a¹, a², a⁴, a⁸ … each
+        <b>Right to left,</b> as you would do it on paper: write the powers a¹, a², a⁴, a⁸ … each
         reduced mod n, then multiply the ones that make up the exponent.
       </p>
       <StepControls steps={steps} />
@@ -185,18 +189,27 @@ export function PowerPage() {
     <LessonArticle>
       <LessonHeader title="Powers mod n" />
       <Idea>
-        To compute <Num>a^b mod n</Num> you never need the giant number a^b. Square, reduce mod n,
-        square again, and multiply together only the squares you need. The numbers stay small the
-        whole time.
+        To compute <Num>{withPowers('a^b mod n')}</Num> you never need the giant number{' '}
+        {withPowers('a^b')}. Square, reduce mod n, square again, and multiply together only the
+        squares you need. The numbers stay small the whole time.
       </Idea>
       <UsedFor>
-        Locking is C = M^e mod n and unlocking is M = C^d mod n. With real keys d has hundreds of
-        digits, so this is the only way it can be done.
+        {withPowers('Locking is C = M^e mod n and unlocking is M = C^d mod n.')} With real keys d
+        has hundreds of digits, so this is the only way it can be done.
       </UsedFor>
       <SlideRef>ch09 “Exponentiation” and “Exponentiation: Example” (Table 9.3).</SlideRef>
       <Words terms={['mod', 'exponent']} />
       <InputForm
-        summary={run ? `${run.a}^${run.exponent} mod ${run.n}` : 'no numbers yet'}
+        summary={
+          run ? (
+            <>
+              <b>{String(run.a)}</b>
+              <sup>{String(run.exponent)}</sup> mod <b>{String(run.n)}</b>
+            </>
+          ) : (
+            'no numbers yet'
+          )
+        }
         onSubmit={() => calculate()}
         onExample={() => {
           setA('88');
@@ -212,12 +225,17 @@ export function PowerPage() {
       </InputForm>
       {run && (
         <>
+          <p>
+            This is one method, <b>square and multiply</b>, worked in two orders. Both give the same
+            answer, but they read the bits of b from opposite ends, so the numbers along the way
+            differ.
+          </p>
           <TabList
             id="power"
-            label="How to show the calculation"
+            label="Order of the calculation"
             items={[
-              { id: 'hand', label: 'By hand (squares, then multiply)' },
-              { id: 'table', label: 'Exponentiation algorithm' },
+              { id: 'hand', label: 'Right to left (by hand)' },
+              { id: 'table', label: 'Left to right (exponentiation algorithm)' },
             ]}
             value={view}
             onChange={setView}

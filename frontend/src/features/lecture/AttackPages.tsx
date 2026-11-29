@@ -1,4 +1,4 @@
-import { LessonArticle } from './parts';
+import { LessonArticle, withPowers } from './parts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parseEnvelope, utf8 } from '../../engine/encoding';
@@ -87,8 +87,8 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
             <table className="grid">
               <thead>
                 <tr>
-                  <th scope="col">Try d</th>
-                  <th scope="col">n mod d</th>
+                  <th scope="col">Try p</th>
+                  <th scope="col">n mod p</th>
                   <th scope="col">Divides n?</th>
                 </tr>
               </thead>
@@ -123,7 +123,7 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
           <h3>Step 3 · Compute φ(n)</h3>
           <p>
             φ(n) = (p − 1)(q − 1) = {fmt(run.p - 1n)} × {fmt(run.q - 1n)} ={' '}
-            <strong>{fmt(run.phi)}</strong>
+            <strong className="val">{fmt(run.phi)}</strong>
           </p>
         </>
       ),
@@ -135,7 +135,7 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
           <h3>Step 4 · Find the private exponent d</h3>
           <p>
             d = e<sup>−1</sup> mod φ(n) = {fmt(e)}
-            <sup>−1</sup> mod {fmt(run.phi)} = <strong>{fmt(run.d)}</strong>
+            <sup>−1</sup> mod {fmt(run.phi)} = <strong className="val">{fmt(run.d)}</strong>
           </p>
           <Collapse title="Show the Extended Euclid table">
             <EeaTable run={run.inverse} shown={run.inverse.rows.length} />
@@ -150,7 +150,7 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
           <h3>Step 5 · Decrypt like the owner</h3>
           <p>
             M = C<sup>d</sup> mod n = <Pow base={fmt(C)} exp={fmt(run.d)} /> mod {fmt(factoring.n)}{' '}
-            = <strong>{fmt(run.M)}</strong>
+            = <strong className="val">{fmt(run.M)}</strong>
           </p>
           <Collapse title="Show the squaring and multiplying">
             <HandMethod run={run.decrypt} />
@@ -165,9 +165,9 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
       <Cards cards={cards} shown={steps.shown} />
       {steps.done && (
         <p className="result bad">
-          The message was <strong>{fmt(run.M)}</strong>. The key was broken because n is small. With
-          a 1024-bit n, trial division would need about 10¹⁵¹ divisions, which is why real RSA uses
-          huge primes.
+          The message was <strong className="val">{fmt(run.M)}</strong>. The key was broken because
+          n is small. With a 1024-bit n, trial division would need about 10¹⁵¹ divisions, which is
+          why real RSA uses huge primes.
         </p>
       )}
     </>
@@ -240,7 +240,8 @@ export function FactoringPage() {
         </button>
       </div>
       <p className="note">
-        Real RSA keys are 1024 or 2048 bits. These are toy sizes, small enough to factor here.
+        Real RSA keys are 2048 bits or more today (1024 is the course size and no longer considered
+        safe). These are toy sizes, small enough to factor here.
       </p>
       {state && (
         <FactorSteps
@@ -282,7 +283,7 @@ function BroadcastSteps({
             {moduli.map((n, i) => (
               <li key={i}>
                 n<sub>{i + 1}</sub> = {fmt(n)}, C<sub>{i + 1}</sub> = M<sup>{fmt(e)}</sup> mod n
-                <sub>{i + 1}</sub> = <strong>{fmt(ciphertexts[i])}</strong>
+                <sub>{i + 1}</sub> = <strong className="val">{fmt(ciphertexts[i])}</strong>
               </li>
             ))}
           </ul>
@@ -336,7 +337,7 @@ function BroadcastSteps({
           <h3>Step 4 · Take the {fmt(e)}-th root</h3>
           <p>
             M = {fmt(crt.A)}
-            <sup>1/{fmt(e)}</sup> = <strong>{fmt(run.root)}</strong>
+            <sup>1/{fmt(e)}</sup> = <strong className="val">{fmt(run.root)}</strong>
             {run.exact ? (
               <>
                 {' '}
@@ -346,8 +347,8 @@ function BroadcastSteps({
             ) : (
               <>
                 {' '}
-                — but {fmt(run.root)}^{fmt(e)} is not exactly {fmt(crt.A)}, so M was too large for
-                this attack.
+                — but {fmt(run.root)}
+                <sup>{fmt(e)}</sup> is not exactly {fmt(crt.A)}, so M was too large for this attack.
               </>
             )}
           </p>
@@ -363,13 +364,13 @@ function BroadcastSteps({
         <p className={`result ${run.exact ? 'bad' : ''}`}>
           {run.exact ? (
             <>
-              Recovered M = <strong>{fmt(run.root)}</strong> without any private key.{' '}
-              {run.root === M && 'It is the original message.'} Defence: random padding (OAEP) makes
-              every copy different, so this does not work, and e = 65537 makes M^e far larger than
-              the product.
+              Recovered M = <strong className="val">{fmt(run.root)}</strong> without any private
+              key. {run.root === M && 'It is the original message.'} Defence: random padding (OAEP)
+              makes every copy different, so this does not work, and e = 65537 makes{' '}
+              {withPowers('M^e')} far larger than the product.
             </>
           ) : (
-            'The attack needs M^e to be smaller than the product of the moduli.'
+            withPowers('The attack needs M^e to be smaller than the product of the moduli.')
           )}
         </p>
       )}
@@ -577,7 +578,7 @@ export function GuessingPage() {
                       The attacker knows the public key{' '}
                       {`{${fmt(state.setup.e)}, ${fmt(state.setup.n)}}`}, knows the sender sends
                       either A = {fmt(state.a)} or B = {fmt(state.b)}, and sees the ciphertext{' '}
-                      <strong>C = {fmt(state.C)}</strong>.
+                      <strong className="val">C = {fmt(state.C)}</strong>.
                     </p>
                   </>
                 ),
@@ -592,7 +593,7 @@ export function GuessingPage() {
                         <li key={i} className={row.match ? 'hit' : ''}>
                           {i === 0 ? 'A' : 'B'} = {fmt(row.M)}:{' '}
                           <Pow base={fmt(row.M)} exp={fmt(state.setup.e)} /> mod{' '}
-                          {fmt(state.setup.n)} = <strong>{fmt(row.C)}</strong>{' '}
+                          {fmt(state.setup.n)} = <strong className="val">{fmt(row.C)}</strong>{' '}
                           {row.match ? '← equals C!' : '≠ C'}
                         </li>
                       ))}
@@ -612,7 +613,7 @@ export function GuessingPage() {
                     <h3>Step 3 · The attacker knows the message</h3>
                     <p>
                       The matching candidate is{' '}
-                      <strong>
+                      <strong className="val">
                         {state.rows[0].match ? `A = ${fmt(state.a)}` : `B = ${fmt(state.b)}`}
                       </strong>
                       . The key was never broken, yet the secret leaked.

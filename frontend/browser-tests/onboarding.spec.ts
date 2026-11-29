@@ -50,6 +50,13 @@ test('skip, return visits, per-lesson opt-out and replay preserve calculations',
   await expect(page.locator('table tbody tr')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  // closing is remembered unless the box is unticked
+  await page.reload();
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('button', { name: 'Page guide', exact: true }).click();
+  await page.getByLabel('Don’t open automatically for this lesson').uncheck();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await page.reload();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByLabel('Don’t open automatically for this lesson').check();
