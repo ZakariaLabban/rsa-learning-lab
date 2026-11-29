@@ -557,3 +557,120 @@ test('a sign-out the server refuses still removes the account data when asked', 
     await page.evaluate((key) => localStorage.getItem(key), `rsa-lab.keyring:account:${accountA}`),
   ).toBeNull();
 });
+
+test('a key saved with a password on one device is unlocked on another', async ({ browser }) => {
+  test.skip(process.env.RSA_MOCK_AUTH !== '1', 'Requires mocked Supabase.');
+  test.setTimeout(90_000);
+  const keys: Record<string, unknown>[] = [];
+  let copies: Record<string, string>[] = [];
+  let uploaded = '';
+  const device = async () => {
+    const context = await browser.newContext();
+    await disableLessonGuides(context);
+    await context.addInitScript(
+      ({ authStorageKey, accountA }) => {
+        localStorage.setItem(
+          authStorageKey,
+          JSON.stringify({
+            access_token: 'test-access-token',
+            refresh_token: 'test-refresh-token',
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            user: { id: accountA, email: 'a@example.test' },
+          }),
+        );
+      },
+      { authStorageKey, accountA },
+    );
+    const stamp = { revision: 1, updated_at: '2026-11-29T00:00:00Z', deleted_at: null };
+    await context.route(`${authOrigin}/**`, (route) => {
+      const url = new URL(route.request().url());
+      const method = route.request().method();
+      if (url.pathname.endsWith('/profiles'))
+        return route.fulfill({ json: [{ sync_enabled: true, data_deleted_at: null }] });
+      if (url.pathname.endsWith('/exam_progress'))
+        return route.fulfill({
+          json: [
+            {
+              user_id: accountA,
+              progress: {
+                version: 1,
+                attempts: 0,
+                correct: 0,
+                streak: 0,
+                best: 0,
+                seen: [],
+                topics: {},
+              },
+              ...stamp,
+            },
+          ],
+        });
+      if (url.pathname.endsWith('/public_keys')) {
+        if (method === 'POST') {
+          const row = { ...route.request().postDataJSON(), ...stamp };
+          keys.push(row);
+          return route.fulfill({ status: 201, json: [row] });
+        }
+        if (method === 'PATCH') return route.fulfill({ json: [] });
+        return route.fulfill({ json: keys });
+      }
+      if (url.pathname.endsWith('/encrypted_keys')) {
+        if (method === 'POST') {
+          uploaded = route.request().postData()!;
+          copies = [route.request().postDataJSON()];
+          return route.fulfill({ status: 201, json: [] });
+        }
+        if (method === 'DELETE') {
+          copies = [];
+          return route.fulfill({ status: 204 });
+        }
+        return route.fulfill({ json: copies });
+      }
+      return route.fulfill({ json: [] });
+    });
+    const page = await context.newPage();
+    await page.goto('/lecture/keys');
+    return page;
+  };
+  const password = 'correct horse battery';
+
+  const first = await device();
+  await first.getByLabel('Key size').selectOption('1024');
+  await first.getByRole('button', { name: 'Make my key' }).click();
+  const card = first.locator('[data-guide="my-keys"] li.keycard');
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await card.getByText('Save to my account', { exact: true }).first().click();
+  await card.getByLabel(/^Password/).fill('too short');
+  await card.getByLabel('Type the password again').fill('too short');
+  await card.getByRole('button', { name: 'Save to my account' }).click();
+  await expect(card.getByRole('alert')).toContainText('at least 12');
+  await card.getByLabel(/^Password/).fill(password);
+  await card.getByLabel('Type the password again').fill(password);
+  await card.getByRole('button', { name: 'Save to my account' }).click();
+  await expect(card.getByRole('status')).toContainText('Saved.');
+  // only the locked copy left the browser
+  expect(uploaded).toContain('ciphertext');
+  expect(uploaded).not.toContain('PRIVATE');
+  expect(uploaded).not.toContain(password);
+  await expect.poll(() => keys.length).toBe(1);
+
+  const second = await device();
+  const other = second.locator('[data-guide="my-keys"] li.keycard');
+  await expect(other).toContainText('Private key not here');
+  await other.getByLabel('The password you saved it with').fill('not the right password');
+  await other.getByRole('button', { name: 'Get my key' }).click();
+  await expect(other.getByRole('alert')).toContainText('Wrong password');
+  await other.getByLabel('The password you saved it with').fill(password);
+  await other.getByRole('button', { name: 'Get my key' }).click();
+  await expect(other).toContainText('This tab only');
+  await expect(other.getByRole('button', { name: 'Copy my public key' })).toBeVisible();
+  const results = await new AxeBuilder({ page: second }).include('#lesson').analyze();
+  expect(results.violations).toEqual([]);
+
+  // deleting the key removes the saved copy as well
+  second.once('dialog', (dialog) => dialog.accept());
+  await other.getByText('Rename or delete').click();
+  await other.getByRole('button', { name: 'Delete key' }).click();
+  await expect(other).toHaveCount(0);
+  expect(copies).toEqual([]);
+});

@@ -8,6 +8,8 @@ import { privatePem, publicPem } from '../../engine/standard/pem';
 import { fileSlug, isChecked, useKeyring, useKeyringStore, type KeyEntry } from '../../keyring';
 import { useAuth } from '../../auth/AuthProvider';
 import { ShareLinks } from '../contacts/ShareLinks';
+import { deleteLockedKey } from '../../lib/supabase';
+import { AccountCopy, useAccountCopies, type AccountCopies } from './AccountCopy';
 import { isPractice } from '../messages/people';
 import {
   AddPerson,
@@ -36,7 +38,16 @@ import {
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 // rename and delete, for keys the student saved
-function Manage({ entry, remove }: { entry: KeyEntry; remove: string }) {
+function Manage({
+  entry,
+  remove,
+  before,
+}: {
+  entry: KeyEntry;
+  remove: string;
+  // runs first, and the key is kept if it fails
+  before?: () => Promise<void>;
+}) {
   const keyring = useKeyringStore();
   const [name, setName] = useState(entry.name),
     [error, setError] = useState('');
@@ -67,8 +78,14 @@ function Manage({ entry, remove }: { entry: KeyEntry; remove: string }) {
         </button>
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(remove)) keyring.remove(entry.id);
+          onClick={async () => {
+            if (!window.confirm(remove)) return;
+            try {
+              await before?.();
+              keyring.remove(entry.id);
+            } catch (cause) {
+              setError(message(cause));
+            }
           }}
         >
           {entry.source === 'contact' ? 'Delete contact' : 'Delete key'}
@@ -143,8 +160,17 @@ function Numbers({ entry }: { entry: KeyEntry }) {
   );
 }
 
-function MyKey({ entry, kept }: { entry: KeyEntry; kept: boolean }) {
+function MyKey({ entry, kept, copies }: { entry: KeyEntry; kept: boolean; copies: AccountCopies }) {
   const { accountId } = useAuth();
+  const copied = copies.saved?.has(entry.fingerprint) === true;
+  const deleteCopy = async () => {
+    await deleteLockedKey(accountId!, entry.fingerprint).catch(() => {
+      throw new Error(
+        'The saved copy in your account could not be deleted, so nothing was removed. Check your connection.',
+      );
+    });
+    copies.mark(entry.fingerprint, false);
+  };
   // what deleting really does depends on whether the key is synced
   const where = !entry.cloudManaged
     ? ''
@@ -174,6 +200,11 @@ function MyKey({ entry, kept }: { entry: KeyEntry; kept: boolean }) {
       )}
       {entry.privateKey ? (
         <SharePanel entry={entry} />
+      ) : copied ? (
+        <p>
+          The private key is not on this device yet. Enter your password below to get it, and share
+          this key only after that.
+        </p>
       ) : (
         <p className="warn">
           This device does not hold the private key, so it cannot confirm that this key is yours. Do
@@ -181,11 +212,13 @@ function MyKey({ entry, kept }: { entry: KeyEntry; kept: boolean }) {
           you do not recognise it, delete it.
         </p>
       )}
+      <AccountCopy entry={entry} copies={copies} />
       <Numbers entry={entry} />
       <Collapse title="Rename or delete">
         <Manage
           entry={entry}
-          remove={`Delete “${entry.name}”? ${where}Messages locked for it can no longer be opened here.${link}`}
+          remove={`Delete “${entry.name}”? ${where}Messages locked for it can no longer be opened here.${link}${copied ? ' Its saved copy in your account is deleted too.' : ''}`}
+          before={copied ? deleteCopy : undefined}
         />
       </Collapse>
     </li>
@@ -398,6 +431,7 @@ function ImportKey() {
 
 function MyKeys({ session }: { session: Session }) {
   const { accountId } = useAuth();
+  const copies = useAccountCopies();
   const state = useKeyring();
   const mine = state.entries.filter((entry) => entry.source === 'mine');
   const practice = state.entries.filter(isPractice);
@@ -423,6 +457,7 @@ function MyKeys({ session }: { session: Session }) {
                   key={entry.id}
                   entry={entry}
                   kept={state.rememberPrivate && !state.storageProblem}
+                  copies={copies}
                 />
               ))}
             </ul>
@@ -432,8 +467,11 @@ function MyKeys({ session }: { session: Session }) {
       <div className="storage" data-guide="storage">
         <h2 className="task">Where your private keys are kept</h2>
         <p>
-          Only in this browser, never sent anywhere. Unless you keep them, they are forgotten when
-          you reload or close the tab, or when you sign out of an account.
+          {accountId
+            ? 'In this browser. A private key leaves it only if you choose “Save to my account”, which uploads a copy locked with your password.'
+            : 'Only in this browser, never sent anywhere.'}{' '}
+          Unless you keep them here, they are forgotten when you reload or close the tab, or when
+          you sign out of an account.
         </p>
         {mine.length > 0 && <KeepKeys label="Remember my private keys on this device" />}
         <p className="note">

@@ -38,15 +38,21 @@ export function PrivacyPage() {
         exports are suitable for sharing. A private-key export contains secret key material and
         stays wherever you save or send it, even after clearing lab data.
       </p>
+      <p>
+        When signed in you can choose “Save to my account” for a key. Your browser encrypts the
+        private key with a password you choose, and only that encrypted copy is stored in the cloud.
+        The password is never sent and cannot be reset. Someone who obtained the copy could guess a
+        weak password.
+      </p>
       <h2>Account and cloud data</h2>
       <p>
         Supabase processes your email and manages your session. This browser stores the session to
         keep you signed in. While you are signed in, your account’s public keys, contacts and
         verification choices sync to cloud storage, together with any public-key sharing links you
         create. Practice results saved by earlier versions of the app also sync; the current
-        practice page saves none. Private keys are never uploaded. Signing in never uploads guest
-        data automatically: importing guest public data is a separate choice on the Account page,
-        and the guest profile stays on this device.
+        practice page saves none. A private key is uploaded only as the encrypted copy you choose to
+        save. Signing in never uploads guest data automatically: importing guest public data is a
+        separate choice on the Account page, and the guest profile stays on this device.
       </p>
       <p>
         Contact names, public keys and QR codes do not establish identity. Verify fingerprints
@@ -59,10 +65,11 @@ export function PrivacyPage() {
       </p>
       <p>
         When you delete a synced key or contact, or revoke a sharing link, the cloud marks it as
-        deleted but keeps its name and public key. Delete My Cloud Data removes all your stored
-        public keys, contacts, sharing links and practice results, and turns cloud sync off for this
-        account for good. Removing the authentication account and email is a separate administrative
-        operation. Self-service account deletion is currently unavailable.
+        deleted but keeps its name and public key. A saved private key copy is removed completely.
+        Delete My Cloud Data removes all your stored public keys, contacts, saved private keys,
+        sharing links and practice results, and turns cloud sync off for this account for good.
+        Removing the authentication account and email is a separate administrative operation.
+        Self-service account deletion is currently unavailable.
       </p>
 
       {deletionRequest ? (

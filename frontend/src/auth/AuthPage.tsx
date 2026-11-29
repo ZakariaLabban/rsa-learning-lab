@@ -320,8 +320,8 @@ export function AuthPage() {
             <h2>Delete My Cloud Data</h2>
 
             <p>
-              Delete your cloud public keys, contacts, shared-key links and any saved practice
-              results.
+              Delete your cloud public keys, contacts, saved private key copies, shared-key links
+              and any saved practice results.
             </p>
 
             <p>

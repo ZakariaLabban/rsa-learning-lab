@@ -346,7 +346,7 @@ export function AddPerson({
           }}
         />
       </div>
-      <Collapse title="Scan their QR code with the camera" lazy>
+      <Collapse title="Scan or upload their QR code" lazy>
         <QrScanner onRead={(value) => void add(value)} />
       </Collapse>
       {shared && (

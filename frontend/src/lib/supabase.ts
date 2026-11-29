@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { CloudContact, CloudEntity, CloudPublicKey, CloudSnapshot } from '../auth/cloudSync';
 import type { PracticeProgress } from '../features/lessons/practiceProgress';
+import type { LockedKey } from '../keyring/vault';
 
 function configuredClient() {
   const url = import.meta.env.VITE_SUPABASE_URL;
@@ -208,4 +209,45 @@ export async function lookupSharedKey(slug: string, signal: AbortSignal) {
     .maybeSingle();
   if (error) throw error;
   return data as { name: string; n: string; e: string; fingerprint: string } | null;
+}
+
+// private keys saved by the user, already encrypted in the browser
+export async function listLockedKeys(accountId: string) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('encrypted_keys')
+    .select('fingerprint')
+    .eq('user_id', accountId);
+  if (error) throw error;
+  return (data as { fingerprint: string }[]).map((row) => row.fingerprint);
+}
+
+export async function readLockedKey(accountId: string, fingerprint: string) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('encrypted_keys')
+    .select('fingerprint,salt,iv,ciphertext,iterations')
+    .eq('user_id', accountId)
+    .eq('fingerprint', fingerprint)
+    .maybeSingle();
+  if (error) throw error;
+  return data as LockedKey | null;
+}
+
+export async function saveLockedKey(accountId: string, locked: LockedKey) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase
+    .from('encrypted_keys')
+    .upsert({ ...locked, user_id: accountId }, { onConflict: 'user_id,fingerprint' });
+  if (error) throw error;
+}
+
+export async function deleteLockedKey(accountId: string, fingerprint: string) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase
+    .from('encrypted_keys')
+    .delete()
+    .eq('user_id', accountId)
+    .eq('fingerprint', fingerprint);
+  if (error) throw error;
 }
