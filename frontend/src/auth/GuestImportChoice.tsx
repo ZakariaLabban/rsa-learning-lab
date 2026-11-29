@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { isChecked, keyring, useKeyringStore } from '../keyring';
+import { keyring, useKeyringStore } from '../keyring';
 import {
   emptyProgress,
   mergePracticeProgress,
@@ -9,7 +9,7 @@ import {
   type PracticeProgress,
 } from '../features/lessons/practiceProgress';
 import { useAuth } from './AuthProvider';
-import { selectPublicGuestData } from './publicGuestData';
+import { keepsCheck, selectPublicGuestData } from './publicGuestData';
 import { useCloudSync } from './CloudSyncProvider';
 
 function progressDelta(previous: PracticeProgress, current: PracticeProgress): PracticeProgress {
@@ -90,7 +90,8 @@ export function GuestImportChoice() {
         contacts.add(entry.id);
         // the user ticked it on this device as a guest, so it stays checked here
         const local = keyring.get(value.id);
-        if (local && isChecked(local)) accountKeyring.setVerified(entry.id, true);
+        // the account may know this key under another name, which nobody has checked
+        if (local && keepsCheck(local, entry)) accountKeyring.setVerified(entry.id, true);
       }
 
       const receiptKey = `rsa-lab.guest-import.v1.${encodeURIComponent(accountId)}`;

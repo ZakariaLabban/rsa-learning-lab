@@ -1,4 +1,4 @@
-import type { KeyEntry } from '../keyring';
+import { isChecked, type KeyEntry } from '../keyring';
 import { checkPublicKey } from '../keyring/files';
 import { parseProgress, type PracticeProgress } from '../features/lessons/practiceProgress';
 
@@ -86,3 +86,7 @@ export function selectPublicGuestData(
     },
   };
 }
+
+// a guest's tick carries over only to a contact with the same key and the same name
+export const keepsCheck = (guest: KeyEntry, imported: KeyEntry) =>
+  isChecked(guest) && guest.fingerprint === imported.fingerprint && guest.name === imported.name;
