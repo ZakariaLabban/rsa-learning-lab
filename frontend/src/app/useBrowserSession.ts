@@ -19,7 +19,9 @@ export function useBrowserSession() {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [generating]);
-  async function createKey() {
+  // the id of the key made last, so a page can say what happened
+  const [made, setMade] = useState<string>();
+  async function create(name?: string) {
     if (generation.current) return;
     const controller = new AbortController();
     generation.current = controller;
@@ -27,6 +29,7 @@ export function useBrowserSession() {
     setSeconds(0);
     setCandidates(0);
     setError('');
+    setMade(undefined);
     try {
       const result = await generateKey(bits, {
         signal: controller.signal,
@@ -42,8 +45,11 @@ export function useBrowserSession() {
       // Every generated key also appears in the shared keyring under "My keys".
       // It also becomes the active key, so Encrypt / Decrypt uses it by default.
       keyring
-        .addMine(privateKeyFor(result.id), `Generated ${result.bits}-bit key`)
-        .then((entry) => keyring.setActive(entry.id))
+        .addMine(privateKeyFor(result.id), name || `Generated ${result.bits}-bit key`)
+        .then((entry) => {
+          setMade(entry.id);
+          keyring.setActive(entry.id);
+        })
         .catch(() => setError('The key works here but could not be added to your keyring.'));
     } catch (error) {
       if (generation.current === controller && !controller.signal.aborted)
@@ -77,7 +83,9 @@ export function useBrowserSession() {
     candidates,
     error,
     setError,
-    createKey,
+    createKey: () => create(),
+    createNamedKey: create,
+    made,
     cancelGeneration,
     activateKey,
   };

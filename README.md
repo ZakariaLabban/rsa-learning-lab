@@ -60,8 +60,11 @@ Use demonstration data. 1024-bit RSA is retained for the assignment; 2048 is the
 default. Textbook encryption is deterministic and provides no integrity guarantee.
 OAEP-SHA256 has a 62-byte capacity at 1024 bits and 190 bytes at 2048; count UTF-8
 bytes rather than characters. The current textbook text UI allows one block
-(127/255 bytes). Ciphertext uses the strictly validated `rsa-lab.v2:` envelope.
-Old v1 envelopes require the old app to recover plaintext before re-encryption.
+(127/255 bytes). The Messages page writes standard formats that other tools
+open: JWE (and PS256 JWS) for hybrid messages and files, and plain base64 for OAEP and
+textbook RSA. Keys import and export as PEM. See [standard formats](docs/standard-formats.md).
+The older `rsa-lab.v2:` envelope can still be decrypted. Old v1 envelopes require the old app
+to recover plaintext before re-encryption.
 
 Generation runs in a cancellable worker with real candidate counts. Cancelled
 or stale work cannot replace the active key. Encryption/decryption use workers

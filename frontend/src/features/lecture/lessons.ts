@@ -51,7 +51,7 @@ export const GROUPS: Group[] = [
         path: '/lecture/power',
         label: 'Powers mod n',
         title: 'Square and multiply',
-        text: 'Compute a^b mod n in small steps, by hand or with the exponentiation algorithm.',
+        text: 'Compute large powers mod n with square and multiply, worked in either order.',
         source: 'Chapter 9',
         practice: 'power',
       },
@@ -141,16 +141,9 @@ export const GROUPS: Group[] = [
     lessons: [
       {
         path: '/lecture/keys',
-        label: 'My keys',
-        title: 'My keys',
-        text: 'Make, import and manage key pairs.',
-        source: 'Chapter 9',
-      },
-      {
-        path: '/lecture/contacts',
-        label: 'Contacts',
-        title: 'Contacts and sharing keys',
-        text: 'Share your public key and check fingerprints.',
+        label: 'Keys',
+        title: 'Keys: yours and other people’s',
+        text: 'Make your key, share it, and save the keys of people you write to.',
         source: 'Chapter 9',
       },
       {

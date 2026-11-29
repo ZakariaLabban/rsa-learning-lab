@@ -95,7 +95,7 @@ function GcdSteps({ run }: { run: GcdRun }) {
       </p>
       {steps.done && (
         <p className="result">
-          gcd({fmt(run.a)}, {fmt(run.b)}) = <strong>{fmt(run.gcd)}</strong>
+          gcd({fmt(run.a)}, {fmt(run.b)}) = <strong className="val">{fmt(run.gcd)}</strong>
           {run.gcd === 1n && ' — relatively prime.'}
         </p>
       )}
@@ -132,8 +132,8 @@ export function GcdPage() {
         remainder) until the remainder is 0. The last divisor is the gcd.
       </Idea>
       <UsedFor>
-        The number e in an RSA key must share no factor with φ(n), that is gcd(e, φ(n)) = 1. This
-        table is how you check it.
+        The number e in an RSA key must share no factor with φ(n) other than 1, that is gcd(e, φ(n))
+        = 1. This table is how you check it.
       </UsedFor>
       <SlideRef>
         ch04 “Greatest Common Divisor”, “Euclidean Algorithm”, “Example GCD(1970,1066)”.
@@ -237,8 +237,11 @@ export function EeaTable({
     <>
       {links && (
         <p className="skip-note">
-          <b>You can skip A1 and B1.</b> The inverse only needs A2, B2, A3 and B3, so those two
-          columns never change the answer.{' '}
+          <b>
+            You can skip <V>A1</V> and <V>B1</V>.
+          </b>{' '}
+          The inverse only needs <V>A2</V>, <V>B2</V>, <V>A3</V> and <V>B3</V>, so those two columns
+          never change the answer.{' '}
           <button
             type="button"
             className="quiet"
@@ -364,23 +367,29 @@ function EeaExplain({
       {' '}
       {row.B[2] === 0n ? (
         <>
-          B3 = 0, so we stop: gcd({fmt(run.m)}, {fmt(run.b)}) = A3 = {fmt(row.A[2])}. There is{' '}
-          <b>no inverse</b>.
+          <V>B3</V> = 0, so we stop: gcd({fmt(run.m)}, {fmt(run.b)}) = <V>A3</V> = {fmt(row.A[2])}.
+          There is <b>no inverse</b>.
         </>
       ) : row.B[2] === 1n ? (
         <>
-          B3 = 1, so we stop: <b>B2 is the inverse</b> of {fmt(run.b)} mod {fmt(run.m)}.
+          <V>B3</V> = 1, so we stop:{' '}
+          <b>
+            <V>B2</V> is the inverse
+          </b>{' '}
+          of {fmt(run.b)} mod {fmt(run.m)}.
         </>
       ) : (
-        <>B3 = {fmt(row.B[2])} is not 0 or 1, so go on.</>
+        <>
+          <V>B3</V> = {fmt(row.B[2])} is not 0 or 1, so go on.
+        </>
       )}
     </>
   );
   if (index === 0)
     return (
       <p className="explain" aria-live="polite">
-        Start: (A1, A2, A3) = (1, 0, m) = (1, 0, {fmt(run.m)}) and (B1, B2, B3) = (0, 1, b) = (0, 1,{' '}
-        {fmt(run.b)}).{check}
+        Start: (<V>A1</V>, <V>A2</V>, <V>A3</V>) = (1, 0, m) = (1, 0, {fmt(run.m)}) and (<V>B1</V>,{' '}
+        <V>B2</V>, <V>B3</V>) = (0, 1, b) = (0, 1, {fmt(run.b)}).{check}
       </p>
     );
   const prev = run.rows[index - 1];
@@ -388,7 +397,7 @@ function EeaExplain({
   return (
     <div className="explain" aria-live="polite">
       <p>
-        Q = A3 div B3 = {fmt(prev.A[2])} div {fmt(prev.B[2])} = <b>{fmt(q)}</b>
+        Q = <V>A3</V> div <V>B3</V> = {fmt(prev.A[2])} div {fmt(prev.B[2])} = <b>{fmt(q)}</b>
       </p>
       <p>
         New B = old A − Q × old B, and the new A is the old B. Pick a line to see where its number
@@ -413,10 +422,12 @@ function EeaExplain({
   );
 }
 
+// a variable name such as B3 stays in the text font, so its digit is not bold on its own
+const V = ({ children }: { children: string }) => <span className="var">{children}</span>;
+
 function EeaSteps({ run }: { run: EeaResult }) {
   const steps = useSteps(run.rows.length);
   const [column, setColumn] = useState(2);
-  const last = run.rows[run.rows.length - 1];
   const row = run.rows[steps.shown - 1];
   // first row = line 1, later rows = lines 4-7
   const decided = row.B[2] === 0n ? 2 : row.B[2] === 1n ? 3 : 8;
@@ -446,25 +457,24 @@ function EeaSteps({ run }: { run: EeaResult }) {
       {steps.done && run.inverse !== null && (
         <div className="result">
           <p>
-            B2 = {fmt(run.b2!)}
+            <V>B2</V> = {fmt(run.b2!)}
             {run.b2! < 0n && ` is negative, so add ${fmt(run.m)}: ${fmt(run.inverse)}`}.
           </p>
           <p>
             {fmt(run.b)}
-            <sup>−1</sup> mod {fmt(run.m)} = <strong>{fmt(run.inverse)}</strong>
+            <sup>−1</sup> mod {fmt(run.m)} = <strong className="val">{fmt(run.inverse)}</strong>
           </p>
           <p className="check">
             Check: {fmt(run.b)} × {fmt(run.inverse)} = {fmt(run.b * run.inverse)} ={' '}
             {fmt((run.b * run.inverse - 1n) / run.m)} × {fmt(run.m)} + 1, so it is 1 (mod{' '}
-            {fmt(run.m)}). In the lecture's words: {fmt(run.m)}x + {fmt(run.b)}y = 1 with x ={' '}
-            {fmt(last.B[0])} and y = {fmt(last.B[1])}.
+            {fmt(run.m)}).
           </p>
         </div>
       )}
       {steps.done && run.inverse === null && (
         <p className="result">
-          gcd({fmt(run.m)}, {fmt(run.b)}) = <strong>{fmt(run.gcd)}</strong>, which is not 1, so{' '}
-          {fmt(run.b)} has <strong>no inverse</strong> mod {fmt(run.m)}.
+          gcd({fmt(run.m)}, {fmt(run.b)}) = <strong className="val">{fmt(run.gcd)}</strong>, which
+          is not 1, so {fmt(run.b)} has <strong>no inverse</strong> mod {fmt(run.m)}.
         </p>
       )}
     </>

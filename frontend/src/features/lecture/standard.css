@@ -794,15 +794,17 @@
   border: 1.5px solid var(--rule);
   background: var(--field);
 }
-.lecture .procedure > header {
-  margin: 0;
-  padding: 0.5rem 0.9rem;
-  border-bottom: 1.5px solid var(--rule);
+.lecture .procedure summary {
+  padding: 0.6rem 0.9rem;
   font-family: var(--sans);
   font-size: 0.98rem;
   font-weight: 700;
+  cursor: pointer;
 }
-.lecture .procedure > header .id {
+.lecture .procedure details[open] > summary {
+  border-bottom: 1.5px solid var(--rule);
+}
+.lecture .procedure summary .id {
   margin-right: 0.6rem;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
@@ -1971,5 +1973,486 @@
   .lecture .lesson-nav a {
     max-width: none;
     min-height: 4.5rem;
+  }
+}
+
+/* calmer pages: one thing stands out, the rest waits until it is wanted */
+.lecture h1 {
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.4rem);
+}
+.lecture .idea {
+  font-size: 1.15rem;
+}
+
+/* step controls on one line. the extra actions are quiet text */
+.lecture .steps-bar {
+  gap: 0.5rem 0.75rem;
+  margin: 1.25rem 0;
+  padding: 0.6rem 0;
+  border-top-width: 1px;
+}
+.lecture .steps-bar .ticks {
+  display: none;
+}
+.lecture .steps-bar .primary.big {
+  min-height: 2.75rem;
+}
+.lecture .steps-bar .more-controls button {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.lecture .steps-bar .more-controls button:disabled {
+  text-decoration: none;
+}
+
+/* notes beside the lesson: three closed lines, no box */
+.lecture .lesson-notes {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.lecture .lesson-notes details.collapse {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+}
+.lecture .lesson-notes details.collapse > summary {
+  color: var(--ink-2);
+}
+.lecture .lesson-notes .collapse-body p {
+  margin: 0 0 0.75rem;
+  line-height: 1.5;
+}
+
+/* lighter lesson endings */
+.lecture .try-it {
+  justify-content: flex-start;
+  margin-top: 2.5rem;
+  padding: 0.9rem 0;
+  border-top-width: 1px;
+  font-family: var(--sans);
+}
+.lecture .try-it .button {
+  border-width: 1px;
+}
+.lecture .lesson-nav {
+  margin-top: 1rem;
+}
+.lecture .lesson-nav a {
+  padding: 0.45rem 0.9rem;
+  border-width: 1px;
+  font-size: 1rem;
+}
+
+/* RSA by hand: the sentence is plain, the numbers carry the weight */
+.lecture .rsa-step .plain {
+  font-weight: 400;
+}
+
+/* the two main choices on a page */
+.lecture .tabs.main-tabs button {
+  font-size: 1.1rem;
+  padding-inline: 1.1rem;
+}
+.lecture .tabs.small button {
+  font-size: 0.95rem;
+}
+
+/* practice: one question at a time */
+.lecture .practice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 1.25rem;
+  font-family: var(--sans);
+}
+.lecture .practice-bar .field {
+  margin: 0;
+}
+.lecture .practice-bar .counter {
+  align-self: center;
+}
+.lecture .question-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lecture .question-picker button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--mono);
+}
+.lecture .question-picker button[aria-current='true'] {
+  border-color: var(--ink);
+  background: var(--band);
+  color: var(--on-band);
+}
+.lecture .question-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* an exponent inside an exponent stays readable */
+.lecture sup sup {
+  font-size: 0.9em;
+}
+
+/* back and next sit side by side at the same height */
+.lecture .steps-bar button.back,
+.lecture .steps-bar .primary.big {
+  min-height: 3rem;
+}
+.lecture .inline-panel.framed {
+  padding: 1rem 1rem 0.25rem;
+  border: 1px solid var(--rule);
+  background: var(--field);
+}
+
+/* ---- what to look at: numbers, results, sections and keys ---- */
+.lecture {
+  --edge: #7b8494;
+}
+:root[data-theme='dark'] .lecture {
+  --edge: #5d687d;
+}
+
+/* digits in the lesson text use the figures face, so every number stands out */
+@font-face {
+  font-family: 'Lesson Digits';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2')
+    format('woff2');
+  unicode-range: U+0030-0039;
+  size-adjust: 104%;
+}
+.lecture :where(.maths .lesson-content) :where(p, li, dd) {
+  font-family: 'Lesson Digits', var(--serif);
+}
+
+/* a value the lesson worked out */
+.lecture strong.val {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.35em;
+  border: 1.5px solid var(--navy);
+  background: var(--field);
+  color: var(--navy);
+  font-family: var(--mono);
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.lecture .hand ol.lines strong {
+  color: var(--navy);
+  font-size: 1.12em;
+}
+.lecture .rsa-step .plain {
+  color: var(--ink-2);
+}
+.lecture .rsa-step .formula-line {
+  margin-top: 0.4rem;
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 2;
+}
+.lecture .calc .formula {
+  font-size: 1.25rem;
+}
+
+/* the numbers a lesson starts from */
+.lecture .numbers-bar {
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--edge);
+  background: var(--field);
+}
+.lecture .numbers-bar .using {
+  font-size: 1.1rem;
+}
+.lecture .numbers-bar .using small {
+  display: block;
+}
+.lecture .numbers-bar .using b {
+  color: var(--navy);
+  font-size: 1.2em;
+}
+
+/* results sit in their own frame, apart from the explanation */
+.lecture .result {
+  margin: 1.5rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 2.5px solid var(--navy);
+  background: var(--field);
+}
+.lecture .result > :last-child {
+  margin-bottom: 0;
+}
+.lecture .maths .lesson-content .result::before {
+  content: 'Result';
+  display: block;
+  color: var(--navy);
+  font: 700 0.85rem var(--sans);
+}
+.lecture .maths .lesson-content .question .result::before {
+  content: none;
+}
+.lecture .result strong.val {
+  padding: 0;
+  border: 0;
+  font-size: 1.4em;
+}
+.lecture .result.bad {
+  border-color: var(--red);
+}
+.lecture .maths .lesson-content .result.bad::before {
+  color: var(--red);
+}
+.lecture p.ok,
+.lecture p.warn,
+.lecture .sigline {
+  padding: 0.6rem 0.85rem;
+  border: 2px solid var(--rule);
+  background: var(--field);
+  color: var(--ink);
+}
+.lecture p.warn,
+.lecture .sigline.bad {
+  border-color: var(--red);
+  color: var(--red);
+}
+.lecture .recovered {
+  padding: 0.75rem 1rem;
+  border: 1.5px dashed var(--edge);
+  background: var(--paper);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+/* anything that opens is a bar with an edge, never a line of text */
+.lecture details.collapse {
+  margin: 0.75rem 0;
+  border: 1.5px solid var(--edge);
+  background: var(--field);
+}
+.lecture details.collapse > summary {
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0.55rem 0.85rem;
+  font-weight: 700;
+}
+.lecture details.collapse > summary:hover {
+  background: var(--band-soft);
+}
+.lecture details.collapse > summary::before {
+  transform: rotate(-45deg);
+}
+.lecture details.collapse[open] > summary::before {
+  transform: translateY(-0.15rem) rotate(45deg);
+}
+.lecture details.collapse > summary::after {
+  content: 'Show' / '';
+  margin-left: auto;
+  padding-left: 0.75rem;
+  color: var(--link);
+  font-size: 0.9rem;
+}
+.lecture details.collapse[open] > summary {
+  border-bottom: 1px solid var(--hair);
+}
+.lecture details.collapse[open] > summary::after {
+  content: 'Hide' / '';
+}
+.lecture .collapse-body {
+  padding: 0.75rem 0.9rem;
+}
+.lecture .collapse-body > :first-child {
+  margin-top: 0;
+}
+.lecture .collapse-body > :last-child {
+  margin-bottom: 0;
+}
+.lecture details.collapse details.collapse {
+  border-width: 1px;
+}
+
+/* the reference notes beside a lesson stay quiet */
+.lecture .lesson-notes details.collapse {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+  background: transparent;
+}
+.lecture .lesson-notes details.collapse > summary {
+  min-height: 2.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 0;
+  font-weight: 600;
+}
+.lecture .lesson-notes details.collapse > summary::after {
+  content: none;
+}
+.lecture .lesson-notes .collapse-body {
+  padding: 0 0 0.5rem;
+}
+
+/* inside the highlighted step everything keeps the band's text colour */
+.lecture ol.mr-steps > li.current :is(details.collapse, .result, strong.val) {
+  border-color: var(--on-band);
+  background: transparent;
+  color: var(--on-band);
+}
+.lecture ol.mr-steps > li.current details.collapse > summary::after,
+.lecture ol.mr-steps > li.current .result::before,
+.lecture ol.mr-steps > li.current :is(.hand ol.lines strong, .result strong, .result small) {
+  color: var(--on-band);
+}
+.lecture ol.mr-steps > li.current details.collapse > summary:hover {
+  background: transparent;
+}
+
+/* keys and messages: numbered stages, framed keys, large check codes */
+.lecture h2.task {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 2rem 0 0.9rem;
+  padding: 0.6rem 0 0;
+  border-top: 2px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.lecture .task-step:first-of-type > h2.task {
+  margin-top: 0.5rem;
+  border-top: 0;
+}
+.lecture h2.task .step-no {
+  flex: none;
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--paper);
+  font-size: 1rem;
+}
+.lecture .tool .field > label,
+.lecture .tool .recipient-picker label {
+  font-size: 1.02rem;
+}
+.lecture ul.keylist {
+  max-width: var(--measure);
+}
+.lecture .keycard {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--rule);
+  background: var(--field);
+}
+.lecture .keyhead strong {
+  font-family: var(--sans);
+  font-size: 1.35rem;
+}
+.lecture .fingerprint {
+  display: block;
+  margin: 0.9rem 0;
+}
+.lecture .fingerprint span {
+  display: block;
+  color: var(--ink-2);
+  font: 700 0.9rem var(--sans);
+}
+.lecture .fingerprint code {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border: 1.5px dashed var(--edge);
+  background: var(--paper);
+  font: 700 1.15rem/1.6 var(--mono);
+  overflow-wrap: anywhere;
+}
+.lecture .storage {
+  max-width: var(--measure);
+}
+.lecture textarea.mono-box {
+  border-width: 2px;
+}
+
+/* messages and keys: headline words stay in the label face */
+.lecture .tool .result strong {
+  font-family: var(--sans);
+  font-size: 1.2rem;
+}
+.lecture .sigline.neutral {
+  border: 1.5px solid var(--edge);
+  font-weight: 400;
+}
+.lecture details.collapse > summary::after {
+  flex: none;
+  white-space: nowrap;
+}
+.lecture :is(ol.lines li.current, ul.lines li.current, li.hit) strong {
+  color: var(--on-band);
+}
+
+/* lines already set in the figures face keep it, and variable names keep theirs */
+.lecture .maths .lesson-content :is(.procedure li, .procedure dd, .hand ol.lines li) {
+  font-family: var(--mono);
+}
+.lecture .maths .lesson-content ol.cards li {
+  font-family: var(--serif);
+}
+.lecture .var {
+  font-family: var(--serif);
+}
+.lecture :is(li.hit, ol.lines li.current, ul.lines li.current, tr.current) strong.val {
+  border-color: var(--on-band);
+  background: transparent;
+  color: var(--on-band);
+}
+.lecture .rsa-step .formula-line strong.val {
+  color: var(--navy);
+}
+
+/* practice: every number says its topic */
+.lecture .question-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: 0.5rem;
+}
+.lecture .question-picker button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.45rem 0.7rem;
+  border: 1.5px solid var(--edge);
+  background: var(--field);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  text-align: left;
+}
+.lecture .question-picker .n {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.lecture .question-picker .done {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .lecture .question-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -23,7 +23,6 @@ const LESSONS = [
   'small-e',
   'guessing',
   'keys',
-  'contacts',
   'messages',
   'practice',
 ];
@@ -73,7 +72,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.getByRole('tab', { name: '2 · Encrypt' }).click();
       found.push(...(await scan(page, `${theme} rsa encrypt`)));
       await page.goto('/lecture/power?a=7&b=560&n=561');
-      await page.getByRole('tab', { name: /Exponentiation algorithm/ }).click();
+      await page.getByRole('tab', { name: /exponentiation algorithm/i }).click();
       await page.getByRole('button', { name: 'Show all', exact: true }).click();
       found.push(...(await scan(page, `${theme} power table`)));
       await page.goto('/lecture/practice');
@@ -86,6 +85,22 @@ for (const theme of ['light', 'dark'] as const)
       await page.getByRole('button', { name: 'Encrypt message' }).click();
       await expect(page.locator('#envelope-out')).toBeVisible();
       found.push(...(await scan(page, `${theme} messages result`)));
+      await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+      await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+      await expect(page.locator('.recovered')).toBeVisible();
+      found.push(...(await scan(page, `${theme} messages decrypted`)));
+      await page.getByRole('tab', { name: 'Send' }).click();
+      await page.getByLabel('Who is it for?').selectOption({ label: '+ Add a new person…' });
+      found.push(...(await scan(page, `${theme} add a person`)));
+      await page.goto('/lecture/keys');
+      await page.getByRole('button', { name: 'Make my key' }).click();
+      await page
+        .locator('[data-guide="my-keys"]')
+        .getByText('Private key (secret)')
+        .click({ timeout: 60000 });
+      found.push(...(await scan(page, `${theme} share a key`)));
+      await page.getByRole('tab', { name: /Other people’s keys/ }).click();
+      found.push(...(await scan(page, `${theme} people`)));
       expect(found).toEqual([]);
     });
 

@@ -33,7 +33,7 @@ export const WORDS = {
   phi: {
     term: 'φ(n) (phi of n)',
     meaning:
-      'How many numbers from 1 to n share no factor with n. For n = p × q with p and q prime, φ(n) = (p − 1)(q − 1).',
+      'How many numbers from 1 to n share no factor with n other than 1. For n = p × q with p and q prime, φ(n) = (p − 1)(q − 1).',
   },
   modulus: {
     term: 'Modulus n',
@@ -64,12 +64,12 @@ export const WORDS = {
   signature: {
     term: 'Signature',
     meaning:
-      'A value only the owner of the private key could make, which anyone can check with the public key.',
+      'A value made with the private key, which anyone can check with the public key. Real signatures also hash and pad the message, so that nobody else can make one.',
   },
   fingerprint: {
     term: 'Fingerprint',
     meaning:
-      'A short summary of a key. If two people see the same fingerprint, they have the same key.',
+      'A check code for a key. Ask the owner to read theirs: if all 16 groups match, you have their key.',
   },
   aes: {
     term: 'AES',

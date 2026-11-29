@@ -1,4 +1,5 @@
 import { AccountLayout } from './AccountLayout';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 const supportEmail = import.meta.env.VITE_PRIVACY_CONTACT_EMAIL?.trim();
@@ -8,6 +9,9 @@ const deletionRequest =
     : null;
 
 export function PrivacyPage() {
+  useEffect(() => {
+    document.title = 'Privacy and data · RSA Lab';
+  }, []);
   return (
     <AccountLayout>
       <Link to="/account">← Back to Account</Link>
@@ -21,9 +25,10 @@ export function PrivacyPage() {
 
       <h2>Data in this browser</h2>
       <p>
-        RSA calculations run locally. Contacts and practice progress are saved separately for guests
-        and for each signed-in account in this browser. Signing out returns you to the guest
-        profile. Browser storage is accessible to people with access to this browser profile.
+        RSA calculations run locally. Keys and contacts are saved separately for guests and for each
+        signed-in account in this browser. Signing out returns you to the guest profile; the
+        account’s saved data stays on this device unless you choose to remove it when you sign out.
+        Browser storage is accessible to people with access to this browser profile.
       </p>
       <h2>Private keys and exports</h2>
       <p>
@@ -36,11 +41,12 @@ export function PrivacyPage() {
       <h2>Account and cloud data</h2>
       <p>
         Supabase processes your email and manages your session. This browser stores the session to
-        keep you signed in. While you are signed in, your account’s public keys, contacts,
-        verification choices and practice progress sync to cloud storage, together with any
-        public-key sharing links you create. Private keys are never uploaded. Signing in never
-        uploads guest data automatically: importing guest public data is a separate choice on the
-        Account page, and the guest profile stays on this device.
+        keep you signed in. While you are signed in, your account’s public keys, contacts and
+        verification choices sync to cloud storage, together with any public-key sharing links you
+        create. Practice results saved by earlier versions of the app also sync; the current
+        practice page saves none. Private keys are never uploaded. Signing in never uploads guest
+        data automatically: importing guest public data is a separate choice on the Account page,
+        and the guest profile stays on this device.
       </p>
       <p>
         Contact names, public keys and QR codes do not establish identity. Verify fingerprints
@@ -48,14 +54,15 @@ export function PrivacyPage() {
       </p>
       <h2>Deletion</h2>
       <p>
-        Use Clear Local Data on the Account page to remove this profile’s local keys, contacts and
-        practice progress. To clear guest data, sign out first. Downloaded files must be removed
-        separately.
+        Use Clear Local Data on the Account page to remove this profile’s local keys and contacts.
+        To clear guest data, sign out first. Downloaded files must be removed separately.
       </p>
       <p>
-        Delete My Cloud Data removes your stored public keys, contacts, practice progress and
-        sharing links and disables cloud writes. Removing the authentication account and email is a
-        separate administrative operation. Self-service account deletion is currently unavailable.
+        When you delete a synced key or contact, or revoke a sharing link, the cloud marks it as
+        deleted but keeps its name and public key. Delete My Cloud Data removes all your stored
+        public keys, contacts, sharing links and practice results, and turns cloud sync off for this
+        account for good. Removing the authentication account and email is a separate administrative
+        operation. Self-service account deletion is currently unavailable.
       </p>
 
       {deletionRequest ? (

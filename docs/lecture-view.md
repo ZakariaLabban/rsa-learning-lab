@@ -15,7 +15,8 @@ that list.
 3. **RSA:** RSA by hand, Why it works (Fermat, Euler), Signatures.
 4. **Going further:** Miller-Rabin, Chinese Remainder Theorem.
 5. **Break it:** factoring a small key, small e with several recipients, guessing a predictable message.
-6. **Use it for real:** My keys, Contacts, Messages and files (real keys, OAEP, hybrid, signing).
+6. **Use it for real:** Keys (your own and other people’s), Messages and files (real keys, OAEP,
+   hybrid, signing). A new contact or your own key can also be made on the messages page.
 7. **Practice:** nine questions with hints and full solutions.
 
 Every lesson starts with the same top: the idea, why the student needs it, the lecture slides it
@@ -51,6 +52,6 @@ saved value, or when storage is blocked, `/` opens the lecture view. `/lecture/*
 
 ## Privacy
 
-The Keys, Contacts and Messages pages use the shared keyring and the existing engine. Private keys are
+The Keys and Messages pages use the shared keyring and the existing engine. Private keys are
 shown only on the owner's Keys page, "remember private keys" stays off by default, and downloads use the
 existing file-name and envelope helpers.

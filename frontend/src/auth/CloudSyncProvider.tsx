@@ -26,7 +26,8 @@ import {
   saveProgress,
 } from '../features/lessons/practiceProgress';
 
-export type CloudSyncStatus = 'checking' | 'syncing' | 'synced' | 'offline' | 'disabled' | 'error';
+export type CloudSyncStatus =
+  'checking' | 'syncing' | 'synced' | 'partial' | 'offline' | 'disabled' | 'error';
 type CloudSyncContextValue = {
   status: CloudSyncStatus;
   lastSyncedAt: number | null;
@@ -127,6 +128,8 @@ export function CloudSyncProvider({
           return false;
         }
 
+        // another tab may have saved something this one has not seen
+        await store.reload();
         const before = localSnapshot(store, accountId);
         const deleteIntents = store.cloudDeleteIntents();
         const checkpoint = ignoreStaleTabOmissions(
@@ -163,7 +166,7 @@ export function CloudSyncProvider({
         for (const { id } of [...before.contacts, ...before.publicKeys]) deleteIntents.delete(id);
         store.acknowledgeCloudDeletes(deleteIntents);
         setLastSyncedAt(Date.now());
-        setStatus('synced');
+        setStatus(result.refused ? 'partial' : 'synced');
         lastRunSucceeded.current = true;
         return true;
       } catch {

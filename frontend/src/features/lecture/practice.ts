@@ -29,7 +29,8 @@ export type PracticeQuestion = {
   hint: string;
   solution: Solution;
 };
-export type Level = 'lecture' | 'random';
+// random is the easy level, hard uses bigger numbers that can still be worked by hand
+export type Level = 'lecture' | 'random' | 'hard';
 
 export const PRACTICE_KINDS: PracticeKind[] = [
   'gcd',
@@ -52,24 +53,30 @@ function generator(seed: number) {
   };
 }
 const PRIMES = [11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
+const BIGGER_PRIMES = [41n, 43n, 47n, 53n, 59n, 61n, 67n, 71n, 73n, 79n, 83n, 89n, 97n];
 
 export function practiceQuestion(kind: PracticeKind, seed: number, level: Level): PracticeQuestion {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new Error('Use a seed from 0 to 4294967295.');
   const draw = generator(seed + PRACTICE_KINDS.indexOf(kind) * 7919);
-  const lecture = level === 'lecture';
-  const p = lecture ? 17n : PRIMES[draw(PRIMES.length)];
-  const others = PRIMES.filter((x) => x !== p);
+  const lecture = level === 'lecture',
+    hard = level === 'hard';
+  // a random number from low up to low + count - 1
+  const from = (low: number, count: number) => BigInt(low + draw(count));
+  const primes = hard ? BIGGER_PRIMES : PRIMES;
+  const p = lecture ? 17n : primes[draw(primes.length)];
+  const others = primes.filter((x) => x !== p);
   const q = lecture ? 11n : others[draw(others.length)];
   const phi = (p - 1n) * (q - 1n);
-  const exponents = [3n, 5n, 7n, 11n, 13n].filter((x) => x < phi && gcdTable(x, phi).gcd === 1n);
+  const choices = hard ? [7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n] : [3n, 5n, 7n, 11n, 13n];
+  const exponents = choices.filter((x) => x < phi && gcdTable(x, phi).gcd === 1n);
   const e = lecture ? 7n : exponents[draw(exponents.length)];
   const setup = rsaSetup(p, q, e);
   const id = `${kind}-${seed}-${level}`;
   switch (kind) {
     case 'gcd': {
-      const a = lecture ? 1970n : BigInt(100 + draw(900)),
-        b = lecture ? 1066n : BigInt(50 + draw(500));
+      const a = lecture ? 1970n : hard ? from(2000, 8000) : from(100, 900),
+        b = lecture ? 1066n : hard ? from(1000, 5000) : from(50, 500);
       const run = gcdTable(a, b);
       return {
         id,
@@ -95,7 +102,7 @@ export function practiceQuestion(kind: PracticeKind, seed: number, level: Level)
         },
       };
     case 'inverse': {
-      const m = lecture ? 1759n : BigInt(200 + draw(800));
+      const m = lecture ? 1759n : hard ? from(1000, 4000) : from(200, 800);
       let b = lecture ? 550n : BigInt(2 + draw(Number(m) - 3));
       while (gcdTable(b, m).gcd !== 1n) b++;
       const run = extendedEuclid(m, b);
@@ -122,9 +129,9 @@ export function practiceQuestion(kind: PracticeKind, seed: number, level: Level)
       };
     }
     case 'power': {
-      const a = lecture ? 7n : BigInt(2 + draw(10)),
-        b = lecture ? 13n : BigInt(5 + draw(30)),
-        n = lecture ? 53n : 53n + BigInt(draw(20));
+      const a = lecture ? 7n : hard ? from(11, 89) : from(2, 10),
+        b = lecture ? 13n : hard ? from(40, 160) : from(5, 30),
+        n = lecture ? 53n : hard ? from(100, 900) : from(53, 20);
       const run = power(a, b, n);
       return {
         id,
@@ -164,7 +171,10 @@ export function practiceQuestion(kind: PracticeKind, seed: number, level: Level)
       };
     }
     case 'mr': {
-      const candidates = [29n, 37n, 41n, 53n, 61n];
+      // the harder list also has composite numbers
+      const candidates = hard
+        ? [221n, 341n, 561n, 569n, 641n, 761n, 881n, 1009n, 1105n, 1729n]
+        : [29n, 37n, 41n, 53n, 61n];
       const n = lecture ? 29n : candidates[draw(candidates.length)];
       const a = lecture ? 10n : BigInt(2 + draw(Number(n) - 4));
       const run = millerRabinRun(n, a);
@@ -179,25 +189,37 @@ export function practiceQuestion(kind: PracticeKind, seed: number, level: Level)
       };
     }
     case 'crt': {
-      const pairs: [bigint, bigint][] = [
-        [7n, 11n],
-        [9n, 11n],
-        [8n, 15n],
-        [9n, 13n],
-        [11n, 13n],
-        [7n, 15n],
-      ];
-      const [m1, m2] = lecture ? pairs[0] : pairs[draw(pairs.length)];
-      const A = lecture ? 52n : BigInt(draw(Number(m1 * m2)));
-      const [r1, r2] = crtSplit(A, [m1, m2]);
-      const run = crtSolve([m1, m2], [r1, r2]);
+      // no two moduli in a group share a factor
+      const groups = hard
+        ? [
+            [7n, 11n, 13n],
+            [5n, 9n, 11n],
+            [8n, 9n, 11n],
+            [11n, 13n, 17n],
+            [7n, 9n, 13n],
+            [9n, 11n, 14n],
+          ]
+        : [
+            [7n, 11n],
+            [9n, 11n],
+            [8n, 15n],
+            [9n, 13n],
+            [11n, 13n],
+            [7n, 15n],
+          ];
+      const moduli = lecture ? groups[0] : groups[draw(groups.length)];
+      const M = moduli.reduce((product, m) => product * m, 1n);
+      const A = lecture ? 52n : BigInt(draw(Number(M)));
+      const residues = crtSplit(A, moduli);
+      const run = crtSolve(moduli, residues);
+      const conditions = moduli.map((m, i) => `A ≡ ${residues[i]} (mod ${m})`);
       return {
         id,
         kind,
         title: 'Chinese Remainder Theorem',
-        prompt: `Find A in 0 … ${m1 * m2 - 1n} with A ≡ ${r1} (mod ${m1}) and A ≡ ${r2} (mod ${m2}).`,
+        prompt: `Find A in 0 … ${M - 1n} with ${conditions.slice(0, -1).join(', ')} and ${conditions.at(-1)}.`,
         answer: run.A,
-        hint: 'M = m₁m₂, Mᵢ = M/mᵢ, cᵢ = Mᵢ(Mᵢ⁻¹ mod mᵢ), A = Σ aᵢcᵢ mod M.',
+        hint: 'M is the product of the moduli, Mᵢ = M/mᵢ, cᵢ = Mᵢ(Mᵢ⁻¹ mod mᵢ), A = Σ aᵢcᵢ mod M.',
         solution: { type: 'crt', run },
       };
     }

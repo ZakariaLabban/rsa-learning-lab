@@ -36,7 +36,7 @@ function Cards({ run }: { run: SignatureRun }) {
       <h3>Step 2 · Bob signs M = {fmt(M)} with his private key</h3>
       <p>
         S = M<sup>d</sup> mod n = <Pow base={fmt(M)} exp={fmt(setup.d)} /> mod {fmt(setup.n)} ={' '}
-        <strong>{fmt(run.sign.result)}</strong>
+        <strong className="val">{fmt(run.sign.result)}</strong>
       </p>
       <Collapse title="Show the squaring and multiplying">
         <HandMethod run={run.sign} />
@@ -57,7 +57,7 @@ function Cards({ run }: { run: SignatureRun }) {
       <h3>Step 3 · Alice verifies with Bob’s public key</h3>
       <p>
         S<sup>e</sup> mod n = <Pow base={fmt(run.sign.result)} exp={fmt(setup.e)} /> mod{' '}
-        {fmt(setup.n)} = <strong>{fmt(run.verify.result)}</strong>
+        {fmt(setup.n)} = <strong className="val">{fmt(run.verify.result)}</strong>
       </p>
       <Collapse title="Show the squaring and multiplying">
         <HandMethod run={run.verify} />
@@ -71,7 +71,7 @@ function Cards({ run }: { run: SignatureRun }) {
       </p>
       <p className={run.valid ? 'ok' : 'warn'}>
         {run.valid
-          ? '✓ They are equal: the message is authentic. It really comes from the sender, and it has not been changed.'
+          ? '✓ They are equal: the signature fits this message. With the hashing and padding of a real signature, that shows who sent it and that it was not changed.'
           : '✗ They are different, so this signature does not belong to this message. Alice rejects it.'}
       </p>
     </li>,
@@ -120,7 +120,8 @@ export function SignaturesPage() {
       <Idea>
         Encryption uses the receiver’s public key. A signature turns this around: the sender
         transforms the message with their <b>private</b> key, and anybody can check it with the
-        sender’s <b>public</b> key. Only the real owner could have made it.
+        sender’s <b>public</b> key. In a real signature scheme, only the owner of the private key
+        can make one that passes.
       </Idea>
       <SlideRef>
         ch09 “Public-Key Cryptography” (figure (b) Authentication) and “Public-Key Applications”.

@@ -1,7 +1,8 @@
-import { LessonArticle } from './parts';
+import { LessonArticle, withPowers } from './parts';
 import { useState } from 'react';
 import { millerRabinRun, parseWhole, power, type MillerRabinRun } from './model';
 import {
+  Collapse,
   Field,
   fmt,
   HandMethod,
@@ -22,7 +23,7 @@ function Steps({ run }: { run: MillerRabinRun }) {
   const steps = useSteps(1 + visible);
   const shownTerms = run.terms.slice(0, Math.max(0, steps.shown - 1));
   const n = fmt(run.n);
-  const asPower = (j: number) => (j === 0 ? 'q' : `2${j === 1 ? '' : superscript(j)}q`);
+  const asPower = (j: number) => (j === 0 ? 'q' : j === 1 ? '2q' : `2^${j}q`);
   // step 1 = lines 1-2, first term = line 3 + loop, after that just the loop
   const active =
     steps.shown === 1
@@ -43,9 +44,9 @@ function Steps({ run }: { run: MillerRabinRun }) {
         lines={[
           { text: 'Find integers k, q with k > 0, q odd, so that (n − 1) = 2ᵏq' },
           { text: 'Select a random integer a, 1 < a < n − 1' },
-          { text: 'if a^q mod n = 1 then return “maybe prime”' },
+          { text: withPowers('if a^q mod n = 1 then return “maybe prime”') },
           { text: 'for j = 0 to k − 1 do' },
-          { text: 'if a^(2^j q) mod n = n − 1 then return “maybe prime”', depth: 1 },
+          { text: withPowers('if a^(2^j q) mod n = n − 1 then return “maybe prime”'), depth: 1 },
           { text: 'return “composite”' },
         ]}
       />
@@ -65,15 +66,14 @@ function Steps({ run }: { run: MillerRabinRun }) {
           <li key={term.j} className={index === shownTerms.length - 1 ? 'current' : ''}>
             {term.j === 0 ? (
               <>
-                <h3>Step 3 · Compute a^q mod n</h3>
+                <h3>{withPowers('Step 3 · Compute a^q mod n')}</h3>
                 <p>
                   <Pow base={fmt(run.a)} exp={fmt(run.q)} /> mod {n} ={' '}
-                  <strong>{fmt(term.value)}</strong>
+                  <strong className="val">{fmt(term.value)}</strong>
                 </p>
-                <details>
-                  <summary>Show how this power was computed</summary>
+                <Collapse title="Show how this power was computed">
                   <HandMethod run={power(run.a, run.q, run.n)} />
-                </details>
+                </Collapse>
                 <p>
                   Is it 1?{' '}
                   {term.isOne ? (
@@ -86,12 +86,12 @@ function Steps({ run }: { run: MillerRabinRun }) {
             ) : (
               <>
                 <h3>
-                  Step 4 · j = {term.j}: a<sup>{asPower(term.j)}</sup> mod n
+                  Step 4 · j = {term.j}: a<sup>{withPowers(asPower(term.j))}</sup> mod n
                 </h3>
                 <p>
                   Square the previous value: ({fmt(run.terms[term.j - 1].value)})<sup>2</sup> ={' '}
                   {fmt(term.squareRaw!)}, and {fmt(term.squareRaw!)} mod {n} ={' '}
-                  <strong>{fmt(term.value)}</strong>
+                  <strong className="val">{fmt(term.value)}</strong>
                 </p>
               </>
             )}
@@ -116,15 +116,16 @@ function Steps({ run }: { run: MillerRabinRun }) {
             <p>
               <strong>Maybe prime.</strong>{' '}
               {run.stopReason === 'one'
-                ? `a^q mod n = 1.`
-                : `a^(${asPower(run.stoppedAt!)}) mod n = n − 1.`}{' '}
+                ? withPowers('a^q mod n = 1.')
+                : withPowers(`a^(${asPower(run.stoppedAt!)}) mod n = n − 1.`)}{' '}
               This base does not prove {n} is prime: a composite number can pass for some bases
               (liars), so try other values of a. For a prime, every base passes.
             </p>
           ) : (
             <p>
-              <strong>Composite.</strong> The values a^q, a^(2q) … a^(2^(k−1) q) were never 1 first
-              or n − 1, so {n} is definitely <b>not</b> prime.
+              <strong>Composite.</strong> {withPowers('a^q')} mod n was not 1, and none of{' '}
+              {withPowers('a^q, a^(2q) … a^(2^(k−1) q)')} was n − 1, so {n} is definitely <b>not</b>{' '}
+              prime.
             </p>
           )}
         </div>
@@ -132,13 +133,6 @@ function Steps({ run }: { run: MillerRabinRun }) {
     </>
   );
 }
-
-const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-const superscript = (value: number) =>
-  String(value)
-    .split('')
-    .map((digit) => SUPERSCRIPTS[Number(digit)])
-    .join('');
 
 export function PrimalityPage() {
   const [nText, setN] = useState('29'),

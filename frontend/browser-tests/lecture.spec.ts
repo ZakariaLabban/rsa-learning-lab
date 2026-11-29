@@ -1,5 +1,12 @@
 import { disableLessonGuides } from './helpers/lessonGuides';
 import { readFileSync } from 'node:fs';
+import {
+  constants,
+  createPrivateKey,
+  generateKeyPairSync,
+  privateDecrypt,
+  publicEncrypt,
+} from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ context }) => disableLessonGuides(context));
@@ -21,12 +28,12 @@ async function change(page: Page) {
 }
 const resultText = (page: Page) => page.locator('div.result, p.result').last();
 
-test('the home page is a course map with sixteen lessons in order', async ({ page }) => {
+test('the home page is a course map with fifteen lessons in order', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Learn RSA, one step at a time' })).toBeVisible();
-  await expect(page.locator('ol.cards li')).toHaveCount(16);
+  await expect(page.locator('ol.cards li')).toHaveCount(15);
   await page.getByRole('link', { name: 'Start with lesson 1' }).click();
   await expect(page).toHaveURL(/\/lecture\/start$/);
   await page.getByRole('link', { name: /Next lesson/ }).click();
@@ -55,7 +62,6 @@ test('every lesson opens without errors and has a title', async ({ page }) => {
     'small-e',
     'guessing',
     'keys',
-    'contacts',
     'messages',
     'practice',
   ]) {
@@ -126,7 +132,7 @@ test('the exponentiation table is drawn like Table 9.3 and fills column by colum
   page,
 }) => {
   await page.goto('/lecture/power?a=7&b=560&n=561');
-  await page.getByRole('tab', { name: /Exponentiation algorithm/ }).click();
+  await page.getByRole('tab', { name: /exponentiation algorithm/i }).click();
   await expect(page.locator('table.horizontal td:not(.ghost)')).toHaveCount(4);
   await showAll(page);
   const table = await page
@@ -219,7 +225,7 @@ test('Why RSA works: two facts, then the proof with real numbers', async ({ page
 test('Signatures verify, and a forged message is rejected', async ({ page }) => {
   await page.goto('/lecture/signatures');
   await showAll(page);
-  await expect(page.locator('p.ok')).toContainText('authentic');
+  await expect(page.locator('p.ok')).toContainText('the signature fits this message');
   await change(page);
   await page.getByLabel('Message Alice receives').fill('89');
   await page.getByRole('button', { name: 'Calculate' }).click();
@@ -265,32 +271,31 @@ test('Keys: demo keys are listed, a key can be made by hand and appears under My
   page,
 }) => {
   await page.goto('/lecture/keys');
-  await expect(page.getByText('Built-in demo keys (3)')).toBeVisible();
-  await page.getByRole('tab', { name: 'By hand (p, q, e)' }).click();
+  await expect(page.getByText('Practice keys (not secret)')).toBeVisible();
+  await page.getByText('Make a tiny practice key by hand (p, q, e)').click();
   await page.getByRole('button', { name: 'Save as one of my keys' }).click();
-  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByRole('status')).toContainText('too small to lock messages');
   await expect(page.getByRole('status')).not.toContainText('d =');
-  await expect(page.locator('ul.keylist .keycard').first()).toContainText('Lecture-style key');
-  await expect(page.locator('ul.keylist .keycard').first()).toContainText('Active');
+  await expect(page.locator('ul.keylist .keycard').first()).toContainText('Practice key');
+  await expect(page.locator('ul.keylist .keycard').first()).toContainText('This tab only');
   await page.getByLabel('p (prime)').fill('15');
   await page.getByRole('button', { name: 'Save as one of my keys' }).click();
   await expect(page.getByRole('alert')).toContainText('not prime');
 });
 
 test('Contacts: add a public key, then it can be verified', async ({ page }) => {
-  await page.goto('/lecture/contacts');
+  await page.goto('/lecture/keys?tab=people');
   const pub = JSON.stringify({ format: 'rsa-lab-public-v2', name: 'Sami', n: ref.n, e: ref.e });
-  await page.getByLabel('Their public key (text from a .pub file)').fill(pub);
+  await page.getByLabel('Their RSA public key').fill(pub);
   await page.getByRole('button', { name: 'Add contact' }).click();
   await expect(page.getByRole('status').first()).toContainText('Added Sami');
-  const card = page.locator('ul.keylist .keycard').first();
-  await expect(card).toContainText('Not verified yet');
-  await card.getByText('Verify, rename or delete').click();
+  const card = page.locator('ul.keylist .keycard', { hasText: 'Sami' });
+  await expect(card).toContainText('Not checked yet');
   await card.getByLabel(/The fingerprint matches/).check();
-  await expect(card).toContainText('Fingerprint verified');
-  await page.getByLabel('Their public key (text from a .pub file)').fill('{"hello": 1}');
+  await expect(card.locator('.badge.on')).toHaveText('Checked');
+  await page.getByLabel('Their RSA public key').fill('{"hello": 1}');
   await page.getByRole('button', { name: 'Add contact' }).click();
-  await expect(page.getByRole('alert')).toContainText('public-key');
+  await expect(page.getByRole('alert')).toContainText('public keys only');
 });
 
 test('Messages: encrypt for Alice and decrypt it, with and without a signature', async ({
@@ -299,24 +304,25 @@ test('Messages: encrypt for Alice and decrypt it, with and without a signature',
   await page.goto('/lecture/messages');
   await page.getByLabel('Message to encrypt').fill('Meet at 5 · مرحبا');
   await page.getByRole('button', { name: 'Encrypt message' }).click();
-  await expect(page.locator('#envelope-out')).toHaveValue(/^rsa-lab\.v2:/);
-  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  // a standard JWE: five base64url parts, with nothing special to this app
+  await expect(page.locator('#envelope-out')).toHaveValue(/^eyJ[\w-]+(\.[\w-]+){4}$/);
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
   await expect(page.locator('.recovered')).toHaveText('Meet at 5 · مرحبا');
   await expect(page.locator('.sigline')).toContainText('Not signed');
 
-  await page.getByText('Options: how to encrypt, and signing').click();
+  await page.getByRole('tab', { name: 'Send' }).click();
   await page.getByLabel('Also sign it, so the receiver knows it is from me').check();
   await page.getByRole('button', { name: 'Encrypt message' }).click();
-  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
-  await expect(page.locator('.sigline')).toContainText('Signed by');
-  await expect(page.locator('.sigline')).toContainText('valid');
+  await expect(page.locator('.sigline')).toContainText('practice key Alice');
+  await expect(page.locator('.sigline')).toContainText('does not show who sent this');
 });
 
 test('Messages: a message too long for OAEP is explained and cannot be sent', async ({ page }) => {
   await page.goto('/lecture/messages');
-  await page.getByText('Options: how to encrypt, and signing').click();
+  await page.getByText(/^Encryption method:/).click();
   await page.getByLabel(/RSA with OAEP padding/).check();
   await page.getByLabel('Message to encrypt').fill('x'.repeat(400));
   await expect(page.getByRole('alert')).toContainText('fits at most');
@@ -332,8 +338,8 @@ test('Messages: a file is encrypted and decrypted again', async ({ page }) => {
     buffer: Buffer.from('file contents 123'),
   });
   await page.getByRole('button', { name: 'Encrypt file' }).click();
-  await expect(page.locator('#envelope-out')).toHaveValue(/^rsa-lab\.v2:/);
-  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  await expect(page.locator('#envelope-out')).toHaveValue(/^eyJ/);
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
   await expect(page.getByText('Decrypted the file')).toContainText('note.txt');
   await expect(page.getByRole('button', { name: 'Save the file' })).toBeVisible();
@@ -466,7 +472,7 @@ test('each lesson ends with a try-it link to the matching practice question', as
   await page.goto('/lecture/inverse');
   await page.getByRole('link', { name: /Try a practice question/ }).click();
   await expect(page).toHaveURL(/practice\?q=inverse$/);
-  await expect(page.locator('li.question.focus h3')).toContainText('Inverse mod m');
+  await expect(page.locator('li.question:not([hidden]) h3')).toContainText('Inverse mod m');
 });
 
 test('CRT example button works even when the residues mode is selected', async ({ page }) => {
@@ -482,33 +488,37 @@ test('CRT example button works even when the residues mode is selected', async (
 
 test('tabs follow the keyboard pattern and have a labelled panel', async ({ page }) => {
   await page.goto('/lecture/keys');
-  const hand = page.getByRole('tab', { name: 'By hand (p, q, e)' });
-  const generate = page.getByRole('tab', { name: 'Generate a real key' });
-  const imports = page.getByRole('tab', { name: 'Import a key file' });
-  await expect(hand).toHaveAttribute('aria-selected', 'true');
-  await expect(hand).toHaveAttribute('tabindex', '0');
-  await expect(generate).toHaveAttribute('tabindex', '-1');
-  await hand.focus();
+  const mine = page.getByRole('tab', { name: 'My keys' });
+  const people = page.getByRole('tab', { name: /Other people’s keys/ });
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
+  await expect(mine).toHaveAttribute('tabindex', '0');
+  await expect(people).toHaveAttribute('tabindex', '-1');
+  await mine.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(generate).toHaveAttribute('aria-selected', 'true');
-  await expect(generate).toBeFocused();
+  await expect(people).toHaveAttribute('aria-selected', 'true');
+  await expect(people).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
-  await expect(imports).toHaveAttribute('aria-selected', 'true');
+  await expect(people).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
-  await expect(hand).toHaveAttribute('aria-selected', 'true');
+  await expect(mine).toHaveAttribute('aria-selected', 'true');
   const panel = page.getByRole('tabpanel');
-  await expect(panel).toHaveAttribute('aria-labelledby', await hand.getAttribute('id'));
-  await expect(await hand.getAttribute('aria-controls')).toBe(await panel.getAttribute('id'));
+  await expect(panel).toHaveAttribute('aria-labelledby', await mine.getAttribute('id'));
+  await expect(await mine.getAttribute('aria-controls')).toBe(await panel.getAttribute('id'));
 });
 
-test('an encrypted message keeps the name it was made for when the recipient changes', async ({
-  page,
-}) => {
+test('an encrypted result goes away once it no longer matches the form', async ({ page }) => {
   await page.goto('/lecture/messages');
   await page.getByRole('button', { name: 'Encrypt message' }).click();
-  await expect(page.locator('div.result').first()).toContainText('Send this text to Alice.');
-  await page.getByLabel('Lock with the public key of').selectOption('demo-bob');
-  await expect(page.locator('div.result').first()).toContainText('Send this text to Alice.');
+  await expect(page.locator('div.result').first()).toContainText('Only Alice’s private key');
+  await page.getByLabel('Who is it for?').selectOption('demo-bob');
+  await expect(page.locator('#envelope-out')).toHaveCount(0);
+  // going back shows the result that still matches
+  await page.getByLabel('Who is it for?').selectOption('demo-alice');
+  await expect(page.locator('#envelope-out')).toBeVisible();
+  await page.locator('#msg-text').fill('something else');
+  await expect(page.locator('#envelope-out')).toHaveCount(0);
 });
 
 test('GCD lets the student check an answer', async ({ page }) => {
@@ -569,7 +579,7 @@ for (const width of [375, 1280, 1920]) {
 
 test('a key too small for messages says what to do instead', async ({ page }) => {
   await page.goto('/lecture/messages');
-  await page.getByLabel('Lock with the public key of').selectOption('lecture');
+  await page.getByLabel('Who is it for?').selectOption('lecture');
   await expect(page.getByRole('alert')).toContainText('RSA by hand');
   await expect(page.getByRole('alert')).not.toContainText('Number mode');
   await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeDisabled();
@@ -582,7 +592,7 @@ test('the received message follows M until it is changed on purpose', async ({ p
   await expect(page.getByLabel('Message Alice receives')).toHaveValue('99');
   await page.getByRole('button', { name: 'Calculate' }).click();
   await showAll(page);
-  await expect(page.locator('p.ok')).toContainText('authentic');
+  await expect(page.locator('p.ok')).toContainText('the signature fits this message');
   await change(page);
   await page.getByLabel('Message Alice receives').fill('89');
   await page.getByLabel('Message M Bob signs').fill('100');
@@ -621,10 +631,9 @@ test('the small-e attack accepts e = 7, and new guesses restart the steps', asyn
 
 test('double-clicking or changing tabs does not stop key generation', async ({ page }) => {
   await page.goto('/lecture/keys');
-  await page.getByRole('tab', { name: 'Generate a real key' }).click();
-  await page.getByLabel('Key size').selectOption('2048');
-  await page.getByRole('button', { name: 'Generate a key' }).dblclick();
-  await page.getByRole('tab', { name: 'Import a key file' }).click();
+  await page.getByRole('button', { name: 'Make my key' }).dblclick();
+  await page.getByRole('tab', { name: /Other people’s keys/ }).click();
+  await page.getByRole('tab', { name: 'My keys' }).click();
   await expect(page.locator('ul.keylist').first().locator('li.keycard')).toHaveCount(1, {
     timeout: 60000,
   });
@@ -641,13 +650,13 @@ test('a large file envelope is kept out of the text boxes and still opens', asyn
   await page.getByRole('button', { name: 'Encrypt file' }).click();
   await expect(page.getByText(/too long to show here/)).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#envelope-out')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await expect(page.locator('#envelope-in')).toHaveCount(0);
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
   await expect(page.getByText(/Decrypted the file/)).toContainText('600,000 bytes', {
     timeout: 30000,
   });
-  await page.getByRole('button', { name: 'Remove this envelope' }).click();
+  await page.getByRole('button', { name: 'Remove it' }).click();
   await expect(page.locator('#envelope-in')).toHaveValue('');
 });
 
@@ -657,11 +666,189 @@ test('long numbers and the QR scanner fit a narrow phone', async ({ page }) => {
     page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
-  await page.goto('/lecture/contacts');
+  await page.goto('/lecture/keys?tab=people');
   await page.getByText('Scan their QR code with the camera').click();
   await expect(page.getByRole('button', { name: 'Scan public-key QR' })).toBeVisible();
   expect(await fits()).toBe(true);
   await page.goto(`/lecture/power?a=${'9'.repeat(40)}&b=${'9'.repeat(27)}&n=${'8'.repeat(39)}1`);
   await showAll(page);
   expect(await fits()).toBe(true);
+});
+
+// checked against node's own crypto, standing in for another program
+test('what the app encrypts opens with a private key outside the app', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel('Message to encrypt').fill('readable elsewhere');
+  await page.getByText(/^Encryption method:/).click();
+  await page.getByLabel(/RSA with OAEP padding/).check();
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const ciphertext = await page.locator('#envelope-out').inputValue();
+  await expect(page.getByText('Open it with another tool')).toHaveCount(0);
+  await page.goto('/lecture/keys');
+  await page.getByText('Practice keys (not secret)').click();
+  const alice = page.locator('li.keycard', { hasText: 'Alice' });
+  await alice.getByText('Private key (secret)').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    alice.getByRole('button', { name: 'Download private key' }).click(),
+  ]);
+  const key = createPrivateKey(readFileSync(await download.path()));
+  const opened = privateDecrypt(
+    { key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+    Buffer.from(ciphertext, 'base64'),
+  );
+  expect(opened.toString()).toBe('readable elsewhere');
+});
+
+test('a ciphertext from another tool is decrypted with an imported key', async ({ page }) => {
+  const made = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ciphertext = publicEncrypt(
+    { key: made.publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+    Buffer.from('from outside'),
+  ).toString('base64');
+  await page.goto('/lecture/keys');
+  await page.getByText('Import your own RSA key').click();
+  await page
+    .getByLabel('Your RSA private key')
+    .fill(String(made.privateKey.export({ type: 'pkcs8', format: 'pem' })));
+  await page.getByRole('button', { name: 'Import my key' }).click();
+  await expect(page.locator('p.result')).toContainText('Imported your key pair');
+  // move inside the app, so the key that lives only in this tab is kept
+  await page.getByRole('link', { name: /Next lesson/ }).click();
+  await page.getByRole('tab', { name: 'Receive' }).click();
+  await page.getByLabel('Message you received').fill(ciphertext);
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.locator('.recovered')).toHaveText('from outside');
+});
+
+test('practice shows one question at a time and remembers answers', async ({ page }) => {
+  await page.goto('/lecture/practice');
+  await expect(page.locator('li.question:visible')).toHaveCount(1);
+  await page.getByLabel('Your answer').first().fill('2');
+  await page.getByRole('button', { name: 'Check', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Next question →' }).click();
+  await expect(page.locator('li.question:visible h3')).toContainText('2.');
+  await page.getByRole('button', { name: /^1 Greatest common divisor, correct/ }).click();
+  await expect(page.locator('li.question:visible input')).toHaveValue('2');
+});
+
+const keyText = (name: string) =>
+  JSON.stringify({ format: 'rsa-lab-public-v2', name, n: references.keys[1].n, e: '65537' });
+
+test('a new person is added on the messages page without losing the message', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel('Message to encrypt').fill('kept while adding');
+  await page.getByLabel('Who is it for?').selectOption({ label: '+ Add a new person…' });
+  // a private key is refused here, with the reason
+  await page
+    .getByLabel('Their RSA public key')
+    .fill('-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----');
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  await expect(page.getByRole('alert')).toContainText('Never share a private key');
+  await page.getByLabel('Their RSA public key').fill(keyText('Sami'));
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  await expect(page.getByLabel('Who is it for?')).toContainText('Sami');
+  await expect(page.getByText('You have not checked that this key')).toBeVisible();
+  await expect(page.getByLabel('Message to encrypt')).toHaveValue('kept while adding');
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  await expect(page.locator('div.result').first()).toContainText('Send this whole text to Sami');
+});
+
+test('receiving starts by making your key, then signs with it', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByRole('tab', { name: 'Receive' }).click();
+  await page.getByLabel('A name for your key').fill('Nour');
+  await page.getByRole('button', { name: 'Make my key' }).click();
+  await expect(page.getByText('Your key “Nour” is ready.')).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(/lasts only until you reload/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy my public key' })).toBeVisible();
+  // the new key is never picked as the receiver, but it does the signing
+  await page.getByRole('tab', { name: 'Send' }).click();
+  await expect(page.getByLabel('Who is it for?')).toHaveValue('demo-alice');
+  await page.getByLabel('Also sign it, so the receiver knows it is from me').check();
+  await expect(page.getByLabel('Sign as').locator('option:checked')).toContainText('Nour');
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.locator('.sigline')).toContainText('your own key “Nour”');
+});
+
+test('saving a tiny practice key leaves messages ready to use', async ({ page }) => {
+  await page.goto('/lecture/keys');
+  await page.getByText('Make a tiny practice key by hand (p, q, e)').click();
+  await page.getByRole('button', { name: 'Save as one of my keys' }).click();
+  await page.getByRole('link', { name: /Next lesson/ }).click();
+  await expect(page.getByLabel('Who is it for?')).toHaveValue('demo-alice');
+  await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeEnabled();
+});
+
+test('the old contacts address opens the keys of other people', async ({ page }) => {
+  await page.goto('/lecture/contacts');
+  await expect(page).toHaveURL(/\/lecture\/keys\?tab=people$/);
+  await expect(page.getByRole('heading', { name: 'Add a person' })).toBeVisible();
+  await page.getByLabel('Their RSA public key').fill(keyText('Rana'));
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  await page.getByRole('link', { name: 'Lock a message for Rana' }).click();
+  await expect(page.getByLabel('Who is it for?').locator('option:checked')).toContainText('Rana');
+});
+
+test('turning off key storage asks first, and an unsaved key warns before leaving', async ({
+  page,
+}) => {
+  await page.goto('/lecture/keys');
+  await page.getByLabel(/Keep my private keys on this device/).check();
+  await page.getByRole('button', { name: 'Make my key' }).click();
+  await expect(page.getByText('Your key “My key” is ready.')).toBeVisible({ timeout: 60_000 });
+  const keep = page.getByLabel(/Keep it on this device/);
+  const saved = () =>
+    page.evaluate(() => (localStorage.getItem('rsa-lab.keyring') ?? '').includes('"private"'));
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await keep.click();
+  await expect(keep).toBeChecked();
+  expect(await saved()).toBe(true);
+  page.once('dialog', (dialog) => dialog.accept());
+  await keep.click();
+  await expect(keep).not.toBeChecked();
+  expect(await saved()).toBe(false);
+  const asked = page.waitForEvent('dialog');
+  const leaving = page.reload();
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.accept();
+  await leaving;
+});
+
+test('a locked message goes to the share menu, where the browser has one', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: { text: string }) => {
+        const state = window as unknown as { shared?: string[] };
+        (state.shared ??= []).push(data.text);
+        if (state.shared.length === 2) throw new DOMException('closed', 'AbortError');
+        if (state.shared.length === 3) throw new Error('broken');
+      },
+    });
+  });
+  await page.goto('/lecture/messages');
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const share = page.getByRole('button', { name: 'Share', exact: true });
+  await share.click();
+  const sent = await page.evaluate(() => (window as unknown as { shared: string[] }).shared[0]);
+  expect(sent).toBe(await page.locator('#envelope-out').inputValue());
+  // closing the menu says nothing, a real failure explains what to do
+  await share.click();
+  await expect(page.getByText('Sharing did not work')).toHaveCount(0);
+  await share.click();
+  await expect(page.getByText('Sharing did not work')).toBeVisible();
+});
+
+test('without a share menu there is no share button', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+  });
+  await page.goto('/lecture/messages');
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
 });

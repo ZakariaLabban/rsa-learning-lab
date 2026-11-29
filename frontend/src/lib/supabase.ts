@@ -170,7 +170,7 @@ export async function shareKeys(
     ).join('');
     const { error } = await supabase
       .from('shared_keys')
-      .insert({ ...create, slug, user_id: accountId });
+      .insert({ ...create, id: crypto.randomUUID(), slug, user_id: accountId });
     if (error) throw error;
     return slug;
   }

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { CircleHelp, X } from 'lucide-react';
 import { LESSONS } from './lessons';
@@ -5,11 +6,11 @@ import { LESSON_GUIDES } from './lessonGuides';
 import './lesson-guide.css';
 
 export const guidePreferenceKey = (path: string) => `rsa-lab-guide.v1:${path}`;
-function isHidden(path: string) {
+function savedChoice(path: string) {
   try {
-    return localStorage.getItem(guidePreferenceKey(path)) === 'hidden';
+    return localStorage.getItem(guidePreferenceKey(path));
   } catch {
-    return false;
+    return null;
   }
 }
 function visibleTarget(selector: string): HTMLElement | undefined {
@@ -27,17 +28,26 @@ type Placement = {
   maxHeight: number;
 };
 
-export function LessonGuide({ path }: { path: string }) {
+export function LessonGuide({ path, slot }: { path: string; slot: HTMLElement | null }) {
   const content = LESSON_GUIDES[path];
   if (!content) return null;
-  return <Guide path={path} content={content} />;
+  return <Guide path={path} content={content} slot={slot} />;
 }
-function Guide({ path, content }: { path: string; content: (typeof LESSON_GUIDES)[string] }) {
+function Guide({
+  path,
+  content,
+  slot,
+}: {
+  path: string;
+  content: (typeof LESSON_GUIDES)[string];
+  slot: HTMLElement | null;
+}) {
   const lesson = LESSONS.find((item) => item.path === path)!;
   const [stage, setStage] = useState<'intro' | number | null>(() =>
-    isHidden(path) ? null : 'intro',
+    savedChoice(path) === 'hidden' ? null : 'intro',
   );
-  const [hideNextTime, setHideNextTime] = useState(() => isHidden(path));
+  // ticked from the start, so a skipped introduction does not keep coming back
+  const [hideNextTime, setHideNextTime] = useState(() => savedChoice(path) !== 'show');
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [tried, setTried] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,8 +61,7 @@ function Guide({ path, content }: { path: string; content: (typeof LESSON_GUIDES
 
   function close() {
     try {
-      if (hideNextTime) localStorage.setItem(guidePreferenceKey(path), 'hidden');
-      else localStorage.removeItem(guidePreferenceKey(path));
+      localStorage.setItem(guidePreferenceKey(path), hideNextTime ? 'hidden' : 'show');
     } catch {
       /* The guide still works without browser storage. */
     }
@@ -173,14 +182,18 @@ function Guide({ path, content }: { path: string; content: (typeof LESSON_GUIDES
   const spot = placement?.spot;
   return (
     <>
-      <button
-        ref={help}
-        type="button"
-        className="lesson-guide-trigger"
-        onClick={() => move('intro')}
-      >
-        <CircleHelp size={18} aria-hidden="true" /> Page guide
-      </button>
+      {slot &&
+        createPortal(
+          <button
+            ref={help}
+            type="button"
+            className="lesson-guide-trigger"
+            onClick={() => move('intro')}
+          >
+            <CircleHelp size={16} aria-hidden="true" /> <span>Page guide</span>
+          </button>,
+          slot,
+        )}
       <dialog
         ref={dialog}
         className={`lesson-guide ${step ? 'tour' : 'intro'}`}

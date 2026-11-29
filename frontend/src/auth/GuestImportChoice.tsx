@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { keyring, useKeyringStore } from '../keyring';
+import { isChecked, keyring, useKeyringStore } from '../keyring';
 import {
   emptyProgress,
   mergePracticeProgress,
@@ -51,8 +51,12 @@ function GuestImportSummary() {
       Public keys: {data.publicKeys.length}
       <br />
       Contacts: {data.contacts.length}
-      <br />
-      Practice attempts: {data.practiceProgress.attempts}
+      {data.practiceProgress.attempts > 0 && (
+        <>
+          <br />
+          Practice attempts: {data.practiceProgress.attempts}
+        </>
+      )}
     </p>
   );
 }
@@ -84,6 +88,9 @@ export function GuestImportChoice() {
       for (const value of guest.contacts) {
         const entry = await accountKeyring.addPublicContact(value);
         contacts.add(entry.id);
+        // the user ticked it on this device as a guest, so it stays checked here
+        const local = keyring.get(value.id);
+        if (local && isChecked(local)) accountKeyring.setVerified(entry.id, true);
       }
 
       const receiptKey = `rsa-lab.guest-import.v1.${encodeURIComponent(accountId)}`;
@@ -111,7 +118,7 @@ export function GuestImportChoice() {
       if (!synced) throw new Error('Cloud synchronization did not complete.');
       setChoice('local');
       setMessage(
-        `Imported guest public data: ${publicKeys.size} public keys, ${contacts.size} contacts, and ${guest.practiceProgress.attempts} practice attempts.`,
+        `Imported guest public data: ${publicKeys.size} public keys and ${contacts.size} contacts.`,
       );
     } catch {
       setError(
@@ -128,8 +135,9 @@ export function GuestImportChoice() {
       <h2>Guest Data and Cloud Import</h2>
       <p>Signing in never uploads guest data automatically.</p>
       <p>
-        Only public RSA values, contact details, verification choices, and practice progress are
-        imported. Private RSA components remain on this device in the guest profile.
+        Only public RSA values, contact details, verification choices and any practice results saved
+        by earlier versions of the app are imported. Private RSA components remain on this device in
+        the guest profile.
       </p>
       <fieldset style={{ margin: '20px 0', padding: '16px' }}>
         <legend>Choose what to do with guest data</legend>

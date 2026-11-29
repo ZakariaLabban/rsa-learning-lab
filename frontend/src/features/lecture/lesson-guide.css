@@ -1,16 +1,33 @@
+.lecture .guide-slot {
+  display: inline-flex;
+  margin-left: auto;
+}
 .lecture .lesson-guide-trigger {
-  position: fixed;
-  bottom: 1rem;
-  right: 1rem;
-  z-index: 35;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  border: 2px solid var(--ink);
-  background: var(--band);
-  color: var(--on-band);
-  box-shadow: 3px 3px 0 var(--ink);
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
   font-family: var(--sans);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .lecture .lesson-guide-trigger span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .lecture .lesson-guide-trigger {
+    min-width: 2.75rem;
+    justify-content: center;
+    padding: 0.3rem;
+  }
 }
 .lecture .lesson-guide {
   position: fixed;

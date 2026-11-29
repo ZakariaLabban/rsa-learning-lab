@@ -1,25 +1,30 @@
-import { LessonArticle } from './parts';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { RecipientPicker } from '../../components/RecipientPicker';
+import { LessonArticle, withPowers } from './parts';
+import { useRef, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useBrowserSession } from '../../app/useBrowserSession';
 import { downloadBlob } from '../../components/download';
-import { parseEnvelope } from '../../engine/encoding';
-import { recipientFromEntry, useKeyring, type Recipient } from '../../keyring';
+import { utf8 } from '../../engine/encoding';
+import type { SignatureResult } from '../../engine/rsa';
 import {
-  decryptReceived,
-  defaultRecipientEntry,
-  describeSignature,
-  encrypt,
+  fileSlug,
+  isChecked,
+  recipientFromEntry,
+  useKeyring,
+  useKeyringStore,
+  type Recipient,
+} from '../../keyring';
+import {
   knownSenders,
   recipientLimits,
   signingEntries,
   textCapacity,
-  type DecryptRun,
-  type EncryptRun,
   type PaddingMode,
 } from '../encrypt/model';
-import { fileJob } from '../files/client';
-import { checkFileSize, downloadName, type FileResult } from '../files/model';
+import { messageJob } from '../messages/client';
+import { FORMAT_NAMES, TEXT_TYPE, type MessageFormat, type Opened } from '../messages/model';
+import { isPractice, signatureNote, startingRecipient, startingSigner } from '../messages/people';
+import { checkFileSize, downloadName } from '../files/model';
+import { AddPerson, KeyMade, MakeMyKey, SharePanel } from './keyParts';
 import {
   Collapse,
   CopyText,
@@ -36,48 +41,149 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
   {
     id: 'hybrid',
     label: 'Hybrid (recommended)',
-    text: 'A random AES key locks your message (fast, any length); RSA locks only that small AES key. This is how real systems work. Needs a 1024 or 2048-bit key.',
+    text: 'A random AES key locks your message (fast, any length); RSA locks only that small AES key. This is how real systems work. Needs a 1024 or 2048-bit key. Result: a standard JWE.',
   },
   {
     id: 'oaep',
     label: 'RSA with OAEP padding',
-    text: 'RSA locks the message directly, after adding random padding so the same message never gives the same result. Only short messages fit (about 190 bytes for 2048 bits).',
+    text: 'RSA locks the message directly, after adding random padding so the same message never gives the same result. Only short messages fit (about 190 bytes for 2048 bits). Result: base64.',
   },
   {
     id: 'textbook',
-    label: 'Textbook RSA (the formula from the course)',
-    text: 'No padding: C = M^e mod n for each block of the message. Predictable and insecure, but it is exactly the formula you learned. Also works with teaching keys, as long as n is at least 256.',
+    label: 'Textbook RSA (for learning only, not safe)',
+    text: 'No padding: C = M^e mod n for each block of the message. Predictable and insecure, but it is exactly the formula you learned. Also works with teaching keys, as long as n is at least 256. Result: base64.',
   },
 ];
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-// a file envelope can be tens of millions of characters. putting that much text in a
-// textarea freezes the page, so longer ones are kept but not shown
-const LONG_ENVELOPE = 400_000;
+const ADD = '__add__';
+const ONCE = '__once__';
 
-function SignatureNote({ run }: { run: DecryptRun }) {
-  if (run.kind !== 'text') return null;
-  if (run.opened.kind !== 'hybrid')
-    return (
-      <p className="sigline neutral">
-        No signature to check: this method cannot carry one, so nothing here proves who sent it. To
-        prove the sender, encrypt with the hybrid method and choose “Also sign”.
-      </p>
-    );
-  const { tone, text } = describeSignature(run.signature);
-  return <p className={`sigline ${tone}`}>{text}</p>;
+// a file result can be tens of millions of characters. putting that much text in a
+// textarea freezes the page, so longer ones are kept but not shown
+const LONG_TEXT = 400_000;
+
+const save = (content: BlobPart, type: string, name: string) =>
+  downloadBlob(new Blob([content], { type }), name);
+
+type Result = {
+  text: string;
+  format: MessageFormat;
+  recipient: Recipient;
+  signerName?: string;
+  // set when a file was encrypted
+  file?: { name: string; size: number };
+  // what it was made from. once any of this changes the result is out of date
+  inputs: unknown[];
+};
+
+function savedName({ format, file }: Result) {
+  if (format !== 'jwe') return 'message.txt';
+  // keep the command simple: no spaces or odd characters in the name
+  if (!file) return 'message.jwe';
+  const dot = file.name.lastIndexOf('.');
+  return `${fileSlug(dot > 0 ? file.name.slice(0, dot) : file.name)}.jwe`;
 }
 
-// send
-function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
+function WhatHappened({ result }: { result: Result }) {
+  const who = result.recipient.label;
+  return (
+    <Collapse title="What just happened?">
+      <ol className="lines">
+        {result.format === 'jwe' ? (
+          <>
+            {result.signerName && (
+              <li>
+                It was signed with the private key of {result.signerName} (RSA-PSS, “PS256”). The
+                signature does not say who the message is for, so a receiver could pass it on.
+              </li>
+            )}
+            <li>A fresh random AES-256 key was made.</li>
+            <li>
+              AES-GCM locked the{' '}
+              {result.file ? `${result.file.size.toLocaleString()} bytes of the file` : 'message'}.
+            </li>
+            <li>RSA-OAEP locked the AES key with {who}’s public key.</li>
+            <li>
+              The five parts were joined with dots: header, locked key, nonce, ciphertext and tag.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              {result.format === 'oaep'
+                ? 'Random OAEP padding was added to the message.'
+                : 'The message was cut into blocks, each smaller than n.'}
+            </li>
+            <li>
+              Each block was raised to the power e modulo n with {who}’s public key (
+              {withPowers('C = M^e mod n')}).
+            </li>
+            <li>The result C was written as base64 text, with nothing added.</li>
+          </>
+        )}
+      </ol>
+    </Collapse>
+  );
+}
+
+// the share menu of the phone or computer. browsers without one keep Copy and Download
+function ShareText({ value }: { value: string }) {
+  const [failed, setFailed] = useState(false);
+  if (typeof navigator.share !== 'function') return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(false);
+          navigator.share({ text: value }).catch((cause: unknown) => {
+            // closing the share menu is not an error
+            if (!(cause instanceof DOMException && cause.name === 'AbortError')) setFailed(true);
+          });
+        }}
+      >
+        Share
+      </button>
+      {failed && (
+        <span className="error" role="alert">
+          Sharing did not work. Use Copy or Download instead.
+        </span>
+      )}
+    </>
+  );
+}
+
+// one numbered stage of sending or receiving
+function Task({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return (
+    <div className="task-step">
+      <h2 className="task">
+        <span className="step-no" aria-hidden="true">
+          {number}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+// encrypt
+function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
   const keys = useKeyring();
-  const [chosen, setChosen] = useState<{ made: boolean; value: Recipient | null }>({
-    made: false,
-    value: null,
-  });
-  const fallback = defaultRecipientEntry(keys);
-  const recipient = chosen.made ? chosen.value : fallback ? recipientFromEntry(fallback) : null;
+  const [params] = useSearchParams();
+  // a link from the keys page can name the person
+  const [picked, setPicked] = useState<string | null>(() => params.get('to'));
+  const [pasted, setPasted] = useState<Recipient | null>(null);
+  const selected = picked ?? startingRecipient(keys.entries);
+  const chosenEntry = keys.entries.find((entry) => entry.id === selected);
+  const recipient =
+    selected === ONCE ? pasted : chosenEntry ? recipientFromEntry(chosenEntry) : null;
+  const people = keys.entries.filter((entry) => entry.source === 'contact');
+  const practice = keys.entries.filter(isPractice);
+  const mine = keys.entries.filter((entry) => entry.source === 'mine');
   const [kind, setKind] = useState<'text' | 'file'>('text');
   const [text, setText] = useState('Some things are worth keeping between us.');
   const [file, setFile] = useState<File | null>(null);
@@ -85,17 +191,28 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
   const [signing, setSigning] = useState(false);
   const signers = signingEntries(keys.entries);
   const [signerId, setSignerId] = useState('');
-  const signer = signing ? (signers.find((s) => s.id === signerId) ?? signers[0]) : undefined;
-  const [sentTo, setSentTo] = useState('');
+  const signer = signing
+    ? (signers.find((s) => s.id === signerId) ?? startingSigner(signers))
+    : undefined;
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [textRun, setTextRun] = useState<EncryptRun | null>(null),
-    [fileRun, setFileRun] = useState<{ envelope: string; name: string; result: FileResult } | null>(
-      null,
-    );
+    [result, setResult] = useState<Result | null>(null);
   const limits = recipient ? recipientLimits(recipient) : null;
   const effective: PaddingMode = kind === 'file' || signer ? 'hybrid' : method;
   const capacity = recipient && kind === 'text' ? textCapacity(recipient, effective, text) : null;
+  const inputs = [
+    selected,
+    recipient?.fingerprint,
+    kind,
+    kind === 'text' ? text : file,
+    effective,
+    signer?.id,
+  ];
+  const current = result?.inputs.every((value, index) => value === inputs[index]) ? result : null;
+  // decrypting here only works when this browser holds the receiver's private key
+  const canOpen = keys.entries.some(
+    (entry) => entry.privateKey && entry.fingerprint === current?.recipient.fingerprint,
+  );
   // say up front when this key cannot be used
   let keyProblem: string | undefined;
   if (recipient && limits) {
@@ -105,48 +222,35 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
       keyProblem = `${limits.hybridProblem} Choose a bigger key${kind === 'text' && !signer ? ', or textbook RSA in the options' : ''}.`;
     else if (effective === 'oaep') keyProblem = limits.oaepProblem;
   }
-  const envelope =
-    kind === 'text'
-      ? textRun && textRun.kind !== 'number'
-        ? textRun.sealed.envelope
-        : ''
-      : (fileRun?.envelope ?? '');
 
   async function go() {
     if (!recipient) return;
     setBusy(true);
     setError('');
-    setTextRun(null);
-    setFileRun(null);
-    setSentTo(recipient.label);
+    setResult(null);
     try {
-      if (kind === 'text') {
-        const run = await encrypt(recipient, 'text', effective, text, signer);
-        setTextRun(run);
-        if (run.kind !== 'number') onEnvelope(run.sealed.envelope);
-      } else {
+      if (kind === 'file') {
         if (!file) throw new Error('Choose a file first.');
         checkFileSize(file.size);
-        if (limits?.hybridProblem) throw new Error(limits.hybridProblem);
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const result = await fileJob(
-          {
-            type: 'seal',
-            key: recipient.key,
-            bytes,
-            file: {
-              name: downloadName(file.name),
-              type: file.type || 'application/octet-stream',
-              size: bytes.length,
-            },
-            signer: signer?.privateKey,
-          },
-          new AbortController().signal,
-        );
-        if (result.type !== 'sealed') throw new Error('Unexpected result.');
-        setFileRun({ envelope: result.envelope, name: downloadName(file.name), result });
-        onEnvelope(result.envelope);
       }
+      const data = kind === 'file' ? new Uint8Array(await file!.arrayBuffer()) : utf8.encode(text);
+      const sealed = await messageJob({
+        type: 'seal',
+        method: effective,
+        key: recipient.key,
+        data,
+        mime: kind === 'file' ? file!.type || 'application/octet-stream' : TEXT_TYPE,
+        ...(kind === 'file' ? { filename: file!.name } : {}),
+        signer: signer?.privateKey,
+      });
+      setResult({
+        text: sealed.text,
+        format: sealed.format,
+        recipient,
+        inputs,
+        ...(signer ? { signerName: signer.name } : {}),
+        ...(kind === 'file' ? { file: { name: downloadName(file!.name), size: data.length } } : {}),
+      });
     } catch (cause) {
       setError(message(cause));
     } finally {
@@ -156,100 +260,135 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
 
   return (
     <section aria-label="Send a message">
-      <h2>1 · Lock a message</h2>
-      <p className="lead small">
-        Choose whose <b>public key</b> locks the message. Only the owner of the matching private key
-        will be able to read it.
-      </p>
-      <RecipientPicker
-        label="Lock with the public key of"
-        value={recipient}
-        onChange={(value) => setChosen({ made: true, value })}
-      />
-      {recipient && (
-        <p className="note">
-          {recipient.label}: {limits ? `${limits.caps.bits}-bit key` : ''}
-          {recipient.source === 'contact' &&
-            !recipient.verified &&
-            ' · fingerprint not verified yet'}
-        </p>
-      )}
-      {keyProblem && (
-        <p className="error" role="alert">
-          {keyProblem}
-        </p>
-      )}
-
-      <TabList
-        id="send"
-        label="What to send"
-        items={[
-          { id: 'text', label: 'A message' },
-          { id: 'file', label: 'A file' },
-        ]}
-        value={kind}
-        onChange={setKind}
-      />
-      <TabPanel id="send" value={kind}>
-        {kind === 'text' ? (
-          <div className="field">
-            <label htmlFor="msg-text">Message to encrypt</label>
-            <textarea
-              id="msg-text"
-              rows={4}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-            />
-            {capacity && !keyProblem && <small>{capacity.summary}</small>}
-            {!keyProblem && capacity?.problem && (
-              <p className="error" role="alert">
-                {capacity.problem}
-              </p>
+      <Task number={1} title="Receiver">
+        <div className="recipient-picker">
+          <label htmlFor="recipient">Who is it for?</label>
+          <select
+            id="recipient"
+            value={selected}
+            onChange={(event) => setPicked(event.target.value)}
+          >
+            <option value="">Choose a person…</option>
+            {people.length > 0 && (
+              <optgroup label="People you saved">
+                {people.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} · {entry.bits}-bit{isChecked(entry) ? '' : ' · not checked'}
+                  </option>
+                ))}
+              </optgroup>
             )}
-          </div>
-        ) : (
-          <div className="field">
-            <label htmlFor="msg-file">File to encrypt (up to 25 MiB)</label>
-            <input
-              id="msg-file"
-              type="file"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            />
-            {file && (
-              <small>
-                {file.name} · {file.size.toLocaleString()} bytes
-              </small>
+            <option value={ADD}>+ Add a new person…</option>
+            {pasted && <option value={ONCE}>{pasted.label} (used once)</option>}
+            <optgroup label="Practice keys (not secret)">
+              {practice.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name} · {entry.bits}-bit
+                </option>
+              ))}
+            </optgroup>
+            {mine.length > 0 && (
+              <optgroup label="My own keys">
+                {mine.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} · {entry.bits}-bit
+                    {entry.privateKey ? '' : ' · not confirmed here'}
+                  </option>
+                ))}
+              </optgroup>
             )}
+          </select>
+          {chosenEntry && isPractice(chosenEntry) && (
+            <small>
+              For practice only: this key is built into the app, so anyone can open what you lock
+              with it.
+            </small>
+          )}
+          {chosenEntry?.source === 'mine' && !chosenEntry.privateKey && (
+            <small>
+              This device does not hold the private key for this entry, so it cannot confirm that it
+              is yours.
+            </small>
+          )}
+          {chosenEntry?.source === 'contact' && !isChecked(chosenEntry) && (
+            <small>
+              You have not checked that this key is really theirs. Compare fingerprints under
+              “Keys”.
+            </small>
+          )}
+        </div>
+        {selected === ADD && (
+          <div className="inline-panel framed">
+            <AddPerson
+              id="new"
+              stay
+              onAdded={(entry) => setPicked(entry.id)}
+              onOnce={(value) => {
+                setPasted(value);
+                setPicked(ONCE);
+              }}
+            />
           </div>
         )}
-      </TabPanel>
-
-      <Collapse title="Options: how to encrypt, and signing">
-        {kind === 'text' && (
-          <fieldset className="methods">
-            <legend>Method</legend>
-            {METHODS.map((item) => (
-              <label key={item.id} className="method">
-                <input
-                  type="radio"
-                  name="method"
-                  checked={effective === item.id}
-                  disabled={Boolean(signer) && item.id !== 'hybrid'}
-                  onChange={() => setMethod(item.id)}
-                />{' '}
-                <span>
-                  <b>{item.label}</b>
-                  <small>{item.text}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {kind === 'file' && (
-          <p className="note">
-            Files always use the hybrid method: AES for the data, RSA for the AES key.
+        {keyProblem && (
+          <p className="error" role="alert">
+            {keyProblem}
           </p>
         )}
+      </Task>
+
+      <Task number={2} title="Message">
+        <TabList
+          id="send"
+          label="What to send"
+          className="small"
+          items={[
+            { id: 'text', label: 'A message' },
+            { id: 'file', label: 'A file' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        <TabPanel id="send" value={kind}>
+          {kind === 'text' ? (
+            <div className="field">
+              <label htmlFor="msg-text">Message to encrypt</label>
+              <textarea
+                id="msg-text"
+                rows={4}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+              />
+              {capacity && !keyProblem && (
+                <small>
+                  {capacity.length.toLocaleString()} of {capacity.max.toLocaleString()} bytes
+                </small>
+              )}
+              {!keyProblem && capacity?.problem && (
+                <p className="error" role="alert">
+                  {capacity.problem}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="msg-file">File to encrypt (up to 25 MiB)</label>
+              <input
+                id="msg-file"
+                type="file"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+              {file && (
+                <small>
+                  {file.name} · {file.size.toLocaleString()} bytes
+                </small>
+              )}
+            </div>
+          )}
+        </TabPanel>
+      </Task>
+
+      <Task number={3} title="Lock it">
         <label className="check">
           <input
             type="checkbox"
@@ -273,321 +412,398 @@ function Send({ onEnvelope }: { onEnvelope: (text: string) => void }) {
                 </option>
               ))}
             </select>
+            <small>
+              {signer && isPractice(signer)
+                ? 'A practice signature: this key is public, so it does not show the message is from you. Make your own key under “Receive”.'
+                : 'Signing uses the hybrid method.'}
+            </small>
           </div>
         )}
         {signers.length === 0 && (
           <p className="note">Signing needs a 1024 or 2048-bit key with a private part.</p>
         )}
-      </Collapse>
+        {kind === 'file' ? (
+          <p className="note">
+            Files always use the hybrid method: AES for the data, RSA for the AES key.
+          </p>
+        ) : (
+          <Collapse
+            title={`Encryption method: ${METHODS.find((item) => item.id === effective)!.label}`}
+          >
+            <fieldset className="methods">
+              <legend>Method</legend>
+              {METHODS.map((item) => (
+                <label key={item.id} className="method">
+                  <input
+                    type="radio"
+                    name="method"
+                    checked={effective === item.id}
+                    disabled={Boolean(signer) && item.id !== 'hybrid'}
+                    onChange={() => setMethod(item.id)}
+                  />{' '}
+                  <span>
+                    <b>{item.label}</b>
+                    <small>{withPowers(item.text)}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          </Collapse>
+        )}
 
-      <div className="controls">
-        <button
-          type="button"
-          className="primary"
-          disabled={busy || !recipient || Boolean(keyProblem) || Boolean(capacity?.problem)}
-          onClick={() => void go()}
-        >
-          {busy ? 'Encrypting…' : kind === 'file' ? 'Encrypt file' : 'Encrypt message'}
-        </button>
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {envelope && (
+        <div className="controls">
+          <button
+            type="button"
+            className="primary big"
+            disabled={busy || !recipient || Boolean(keyProblem) || Boolean(capacity?.problem)}
+            onClick={() => void go()}
+          >
+            {busy ? 'Encrypting…' : kind === 'file' ? 'Encrypt file' : 'Encrypt message'}
+          </button>
+          {!recipient && <span className="note">First choose who it is for.</span>}
+        </div>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </Task>
+      {current && (
         <div className="result" role="status">
           <p>
-            <strong>Encrypted.</strong> Send this text to {sentTo}. Only the owner of the matching
-            private key can read it.
+            <strong>Locked.</strong> Send this whole text to {current.recipient.label}. Only{' '}
+            {current.recipient.label}’s private key can open it.
           </p>
-          {envelope.length > LONG_ENVELOPE ? (
+          {(current.recipient.source === 'demo' || current.recipient.source === 'lecture') && (
+            <p className="note">
+              Practice only: that private key is built into this app, so anyone can open this.
+            </p>
+          )}
+          <p className="note">Format: {FORMAT_NAMES[current.format]}</p>
+          {current.text.length > LONG_TEXT ? (
             <p className="note" id="envelope-long">
-              The envelope is {envelope.length.toLocaleString()} characters, too long to show here.
-              Download it as a file, or unlock it in step 2.
+              The result is {current.text.length.toLocaleString()} characters, too long to show
+              here. Download it{canOpen ? ', or try decrypting it' : ''}.
             </p>
           ) : (
             <>
               <label className="visually" htmlFor="envelope-out">
-                Encrypted envelope
+                Encrypted result
               </label>
-              <textarea id="envelope-out" readOnly rows={4} value={envelope} className="mono-box" />
+              <textarea
+                id="envelope-out"
+                readOnly
+                rows={4}
+                value={current.text}
+                className="mono-box"
+              />
             </>
           )}
-          <p>
-            <a href="#unlock" className="next-step">
-              Next: unlock it in step 2 ↓
-            </a>
-          </p>
           <div className="controls">
-            {envelope.length <= LONG_ENVELOPE && (
-              <CopyText value={envelope} label="Copy the envelope" />
+            {current.text.length <= LONG_TEXT && <CopyText value={current.text} label="Copy" />}
+            {current.text.length <= LONG_TEXT && (
+              <ShareText key={current.text} value={current.text} />
             )}
             <button
               type="button"
-              onClick={() =>
-                downloadBlob(
-                  new Blob([envelope], { type: 'text/plain' }),
-                  kind === 'file' && fileRun ? `${fileRun.name}.rsalab.txt` : 'message.rsalab.txt',
-                )
-              }
+              onClick={() => save(current.text, 'text/plain', savedName(current))}
             >
-              Download as a file
+              Download
             </button>
+            {canOpen && (
+              <button type="button" onClick={() => onDecrypt(current.text)}>
+                Try decrypting it →
+              </button>
+            )}
           </div>
-          <Collapse title="What just happened?">
-            {textRun && textRun.kind === 'hybrid' && (
-              <ol className="lines">
-                <li>A fresh random AES-256 key was made.</li>
-                {textRun.signerName && (
-                  <li>
-                    The message was signed with the private key of {textRun.signerName} (RSA-PSS).
-                  </li>
-                )}
-                <li>AES-GCM locked the message with that key.</li>
-                <li>RSA-OAEP locked the AES key with {textRun.recipient.label}’s public key.</li>
-                <li>Both were packed into the envelope text above.</li>
-              </ol>
-            )}
-            {textRun && textRun.kind === 'text' && (
-              <ol className="lines">
-                <li>
-                  {textRun.mode === 'oaep'
-                    ? 'Random OAEP padding was added to the message.'
-                    : 'The message was cut into blocks, each smaller than n.'}
-                </li>
-                <li>
-                  Each block was raised to the power e modulo n, with {textRun.recipient.label}’s
-                  public key (the C = M^e mod n formula).
-                </li>
-              </ol>
-            )}
-            {fileRun && (
-              <ol className="lines">
-                <li>A fresh random AES-256 key was made.</li>
-                <li>
-                  AES-GCM encrypted the{' '}
-                  {fileRun.result.type === 'sealed' ? fileRun.result.size.toLocaleString() : ''}{' '}
-                  bytes of the file.
-                </li>
-                <li>RSA-OAEP locked the AES key with the recipient’s public key.</li>
-                <li>
-                  RSA took {fileRun.result.type === 'sealed' ? fileRun.result.rsaMs.toFixed(1) : ''}{' '}
-                  ms and AES{' '}
-                  {fileRun.result.type === 'sealed' ? fileRun.result.aesMs.toFixed(1) : ''} ms.
-                </li>
-              </ol>
-            )}
-          </Collapse>
+          <WhatHappened result={current} />
         </div>
       )}
     </section>
   );
 }
 
-// receive
-function Receive({ suggested }: { suggested: string }) {
+function SignatureLine({
+  format,
+  signature,
+}: {
+  format: MessageFormat;
+  signature: SignatureResult;
+}) {
   const keys = useKeyring();
-  const [text, setText] = useState('');
+  if (format !== 'jwe')
+    return (
+      <p className="sigline neutral">
+        No signature to check: this method cannot carry one, so nothing here proves who sent it. To
+        prove the sender, encrypt with the hybrid method and choose “Also sign”.
+      </p>
+    );
+  const { tone, text } = signatureNote(signature, keys.entries);
+  return <p className={`sigline ${tone}`}>{text}</p>;
+}
+
+// your own key comes first: without one nobody can write to you
+function MyAddress() {
+  const keys = useKeyring();
+  const session = useBrowserSession();
+  const mine = keys.entries.filter(
+    (entry) => entry.source === 'mine' && entry.privateKey && entry.bits >= 1024,
+  );
+  const [id, setId] = useState('');
+  const shared = mine.find((entry) => entry.id === id) ?? mine.at(-1);
+  return (
+    <div className="inline-panel">
+      <KeyMade session={session} next="Now give the sender your public key, shown below." />
+      {keys.storageProblem && !session.made && <p className="error">{keys.storageProblem}</p>}
+      {!shared ? (
+        <>
+          <p>
+            <b>To receive messages you first need your own key.</b>
+          </p>
+          <MakeMyKey id="receive" session={session} />
+        </>
+      ) : (
+        <Collapse title="Your public key and fingerprint" open lazy>
+          {mine.length > 1 && (
+            <div className="field">
+              <label htmlFor="share-key">Which of your keys?</label>
+              <select id="share-key" value={shared.id} onChange={(e) => setId(e.target.value)}>
+                {mine.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} ({entry.bits}-bit)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <SharePanel key={shared.id} entry={shared} />
+        </Collapse>
+      )}
+    </div>
+  );
+}
+
+// decrypt
+function Receive({ text, setText }: { text: string; setText: (value: string) => void }) {
+  const keyring = useKeyringStore();
+  const keys = useKeyring();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [run, setRun] = useState<DecryptRun | null>(null),
-    [fileOut, setFileOut] = useState<{
-      bytes: Uint8Array;
-      name: string;
-      type: string;
-      signature: ReturnType<typeof describeSignature>;
-    } | null>(null);
+    [opened, setOpened] = useState<Opened | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [holderId, setHolderId] = useState('');
   const holders = keys.entries.filter((entry) => entry.privateKey);
   const pool = holderId ? holders.filter((entry) => entry.id === holderId) : holders;
+  const change = (value: string) => {
+    setText(value);
+    setOpened(null);
+    setError('');
+  };
 
   async function go() {
     setBusy(true);
     setError('');
-    setRun(null);
-    setFileOut(null);
+    setOpened(null);
     try {
-      const envelope = text.trim();
-      if (!envelope) throw new Error('Paste the encrypted envelope first.');
-      // only files get this long, and the file worker checks them without blocking the page
-      let isFile = envelope.length > LONG_ENVELOPE;
-      if (!isFile)
-        try {
-          const parsed = parseEnvelope(envelope);
-          isFile = parsed.kind === 'hybrid' && parsed.contentType === 'file';
-        } catch {
-          throw new Error(
-            'This is not a complete RSA Lab envelope. Paste the whole text, starting with rsa-lab.v2:',
-          );
-        }
-      if (isFile) {
-        const result = await fileJob(
-          {
-            type: 'open',
-            envelope,
-            keys: pool.map((entry) => entry.privateKey!),
-            senders: knownSenders(keys.entries),
-          },
-          new AbortController().signal,
-        );
-        if (result.type !== 'opened') throw new Error('Unexpected result.');
-        setFileOut({
-          bytes: result.bytes,
-          name: result.file.name,
-          type: result.file.type,
-          signature: describeSignature(result.signature),
-        });
-      } else {
-        setRun(await decryptReceived(envelope, pool, keys.entries));
-      }
+      setOpened(
+        await messageJob({
+          type: 'open',
+          text,
+          keys: pool.map((entry) => entry.privateKey!),
+          // read at this moment, so a sender added a second ago is included
+          senders: knownSenders(keyring.getState().entries),
+        }),
+      );
     } catch (cause) {
+      const reason = message(cause);
+      const lost = reason.includes('None of your private keys')
+        ? ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.'
+        : '';
       setError(
         holderId
-          ? `${message(cause)} You chose to decrypt with one specific private key. If the message was locked for someone else, choose “Any of my keys”.`
-          : message(cause),
+          ? `${reason} You chose to decrypt with one specific private key. If the message was locked for someone else, choose “Any of my keys”.`
+          : reason + lost,
       );
     } finally {
       setBusy(false);
     }
   }
+  const opener = opened && holders.find((entry) => entry.fingerprint === opened.keyId);
 
   return (
-    <section aria-label="Receive a message" id="unlock">
-      <h2>2 · Unlock a message</h2>
-      <p className="lead small">
-        Paste an envelope that was encrypted for one of <b>your</b> keys (or one of the demo keys).
-        The lab tries each private key you have, and tells you if a signature checks out.
-      </p>
-      <div className="field">
-        <label htmlFor="holder">Unlock with the private key of</label>
-        <select id="holder" value={holderId} onChange={(event) => setHolderId(event.target.value)}>
-          <option value="">Any of my keys (the lab finds the right one)</option>
-          {holders.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name} · {entry.bits}-bit
-            </option>
-          ))}
-        </select>
-        <small>Only keys whose private part is stored in this browser are listed.</small>
-      </div>
-      {text.length > LONG_ENVELOPE ? (
-        <div className="field">
-          <span className="label">Envelope to decrypt</span>
-          <p className="note">
-            A long envelope is loaded ({text.length.toLocaleString()} characters). It is not shown,
-            to keep the page responsive.
-          </p>
-          <div className="controls">
-            <button type="button" onClick={() => setText('')}>
-              Remove this envelope
-            </button>
+    <section aria-label="Receive a message">
+      <Task number={1} title="Give the sender your public key">
+        <MyAddress />
+      </Task>
+      <Task number={2} title="Open the message you received">
+        {text.length > LONG_TEXT ? (
+          <div className="field">
+            <span className="label">Message you received</span>
+            <p className="note">
+              A long message is loaded ({text.length.toLocaleString()} characters). It is not shown,
+              to keep the page responsive.
+            </p>
+            <div className="controls">
+              <button type="button" onClick={() => change('')}>
+                Remove it
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="field">
-          <label htmlFor="envelope-in">Envelope to decrypt</label>
-          <textarea
-            id="envelope-in"
-            rows={4}
-            value={text}
-            spellCheck={false}
-            onChange={(event) => setText(event.target.value)}
-            onPaste={(event) => {
-              const pasted = event.clipboardData.getData('text');
-              if (pasted.length <= LONG_ENVELOPE) return;
-              event.preventDefault();
-              setText(pasted);
+        ) : (
+          <div className="field">
+            <label htmlFor="envelope-in">Message you received</label>
+            <textarea
+              id="envelope-in"
+              rows={5}
+              value={text}
+              spellCheck={false}
+              onChange={(event) => change(event.target.value)}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData('text');
+                if (pasted.length <= LONG_TEXT) return;
+                event.preventDefault();
+                change(pasted);
+              }}
+              placeholder="Paste the whole locked message here"
+            />
+          </div>
+        )}
+        <Collapse title="Choose the private key (found automatically)">
+          <div className="field">
+            <label htmlFor="holder">Decrypt with the private key of</label>
+            <select
+              id="holder"
+              value={holderId}
+              onChange={(event) => setHolderId(event.target.value)}
+            >
+              <option value="">Any of my keys (the lab finds the right one)</option>
+              {holders.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name} · {entry.bits}-bit
+                </option>
+              ))}
+            </select>
+            <small>
+              Only keys whose private part is in this browser are listed. For a message made with
+              another tool, first import its private key on the <Link to="/lecture/keys">Keys</Link>{' '}
+              page.
+            </small>
+          </div>
+        </Collapse>
+        <div className="controls">
+          <button type="button" className="primary big" disabled={busy} onClick={() => void go()}>
+            {busy ? 'Decrypting…' : 'Decrypt'}
+          </button>
+          <button type="button" onClick={() => picker.current?.click()}>
+            Choose a file…
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            accept=".jwe,.txt,text/plain"
+            aria-label="Encrypted file"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              // a 25 MiB file becomes about 64 million characters at most
+              if (file.size > 70_000_000) {
+                change('');
+                setError('This file is too large to be an encrypted message.');
+                return;
+              }
+              change(await file.text());
             }}
-            placeholder="rsa-lab.v2:…"
           />
         </div>
-      )}
-      <div className="controls">
-        <button type="button" disabled={!suggested} onClick={() => setText(suggested)}>
-          Use the envelope I just made
-        </button>
-        <button type="button" className="primary" disabled={busy} onClick={() => void go()}>
-          {busy ? 'Decrypting…' : 'Decrypt'}
-        </button>
-        <button type="button" onClick={() => picker.current?.click()}>
-          Open an envelope file…
-        </button>
-        <input
-          ref={picker}
-          type="file"
-          hidden
-          accept=".txt,text/plain"
-          aria-label="Envelope file"
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file) setText(await file.text());
-          }}
-        />
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {run && run.kind === 'text' && (
-        <div className="result" role="status">
-          <p>
-            Decrypted with <b>{run.keyName}</b>’s private key:
+        {error && (
+          <p className="error" role="alert">
+            {error}
           </p>
-          <p className="recovered">{run.text}</p>
-          <SignatureNote run={run} />
-        </div>
-      )}
-      {fileOut && (
-        <div className="result" role="status">
-          <p>
-            Decrypted the file <b>{fileOut.name}</b> ({fileOut.bytes.length.toLocaleString()}{' '}
-            bytes).
-          </p>
-          <p className={`sigline ${fileOut.signature.tone}`}>{fileOut.signature.text}</p>
-          <button
-            type="button"
-            onClick={() =>
-              downloadBlob(
-                new Blob([new Uint8Array(fileOut.bytes).buffer], {
-                  type: fileOut.type || 'application/octet-stream',
-                }),
-                fileOut.name,
-              )
-            }
-          >
-            Save the file
-          </button>
-        </div>
-      )}
+        )}
+        {opened && (
+          <div className="result" role="status">
+            {opened.text !== null ? (
+              <>
+                <p>Decrypted with {opener ? <b>{opener.name}</b> : 'your'}’s private key:</p>
+                <p className="recovered">{opened.text}</p>
+              </>
+            ) : (
+              <>
+                <p>
+                  Decrypted the file <b>{opened.filename}</b> ({opened.data.length.toLocaleString()}{' '}
+                  bytes).
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    save(new Uint8Array(opened.data).buffer, opened.mime, opened.filename)
+                  }
+                >
+                  Save the file
+                </button>
+              </>
+            )}
+            <SignatureLine format={opened.format} signature={opened.signature} />
+            {opened.signature.status === 'unknown-sender' && (
+              <Collapse title="Add the sender" lazy>
+                <AddPerson id="sender" stay onAdded={() => void go()} />
+              </Collapse>
+            )}
+          </div>
+        )}
+      </Task>
     </section>
   );
 }
 
 export function MessagesPage() {
-  const [envelope, setEnvelope] = useState('');
+  const [task, setTask] = useState<'encrypt' | 'decrypt'>('encrypt');
+  const [inbox, setInbox] = useState('');
+  // goes up when a result is sent over, which clears the old decryption
+  const [round, setRound] = useState(0);
   return (
-    <LessonArticle>
+    <LessonArticle tool>
       <LessonHeader title="Send and receive secret messages" />
       <Idea>
-        You lock a message with the receiver’s <b>public</b> key; only their <b>private</b> key can
-        unlock it. For long messages and files, RSA locks a small AES key and AES does the heavy
-        work.
+        To <b>send</b>, lock a message with the receiver’s <b>public</b> key. To <b>receive</b>,
+        open it with your own <b>private</b> key. This app locks and opens messages. You send them
+        with any app you like.
       </Idea>
       <SlideRef>ch09 “RSA Use” and “Authentication and confidentiality”.</SlideRef>
       <UsedFor>
         This is RSA used for real: any text or file, locked for a chosen person, optionally signed.
+        For long messages and files RSA locks a small AES key, and AES does the heavy work. To work
+        with the numbers by hand, use <Link to="/lecture/rsa">RSA by hand</Link>.
       </UsedFor>
       <Words terms={['aes', 'publicKey', 'privateKey', 'signature', 'plaintext', 'ciphertext']} />
-      <p className="note">
-        New here? Try it as is: lock a message for the demo key Alice in step 1, then unlock it in
-        step 2. To work with the numbers by hand, use <Link to="/lecture/rsa">RSA by hand</Link>.
-      </p>
-      <Send onEnvelope={setEnvelope} />
-      <Receive suggested={envelope} />
+      <TabList
+        id="messages"
+        label="What do you want to do?"
+        className="main-tabs"
+        items={[
+          { id: 'encrypt', label: 'Send' },
+          { id: 'decrypt', label: 'Receive' },
+        ]}
+        value={task}
+        onChange={setTask}
+      />
+      {/* both stay on the page, so switching tabs keeps what you typed */}
+      <TabPanel id="messages" value={task}>
+        <div hidden={task !== 'encrypt'}>
+          <Send
+            onDecrypt={(value) => {
+              setInbox(value);
+              setRound((count) => count + 1);
+              setTask('decrypt');
+            }}
+          />
+        </div>
+        <div hidden={task !== 'decrypt'}>
+          <Receive key={round} text={inbox} setText={setInbox} />
+        </div>
+      </TabPanel>
     </LessonArticle>
   );
 }

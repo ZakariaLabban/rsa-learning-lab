@@ -1,5 +1,5 @@
 import { AccountLayout } from './AccountLayout';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { auth, deleteCloudApplicationData } from '../lib/supabase';
@@ -9,6 +9,16 @@ import { CloudProfileStatus } from './CloudProfileStatus';
 import { CloudSyncStatus } from './CloudSyncStatus';
 import { clearAccountCache, cloudProfileChangeKey } from './accountCache';
 import { clearSyncCheckpoint } from './cloudSync';
+import { removeAccountData } from './removeAccountData';
+
+// signing out rebuilds this page while it is still running, so the outcome is kept here
+// and handed to whichever copy of the page is on screen
+let signOutResult = { message: '', error: '' };
+const signOutListeners = new Set<() => void>();
+function reportSignOut(message: string, error = '') {
+  signOutResult = { message, error };
+  signOutListeners.forEach((listener) => listener());
+}
 
 export function AuthPage() {
   const { session, loading, configured, guestOverride, setGuestOverride } = useAuth();
@@ -16,8 +26,13 @@ export function AuthPage() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [removeLocal, setRemoveLocal] = useState(false);
+  const [message, setMessage] = useState(() => signOutResult.message);
+  useEffect(() => {
+    document.title = 'Account · RSA Lab';
+  }, []);
   const [error, setError] = useState(() => {
+    if (signOutResult.error) return signOutResult.error;
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     const callbackFailed =
@@ -28,6 +43,18 @@ export function AuthPage() {
       ? 'This sign-in link is invalid or expired. Request a new link in this browser.'
       : '';
   });
+
+  useEffect(() => {
+    const show = () => {
+      setMessage(signOutResult.message);
+      setError(signOutResult.error);
+      signOutResult = { message: '', error: '' };
+    };
+    // the outcome may have arrived before this copy of the page appeared
+    signOutResult = { message: '', error: '' };
+    signOutListeners.add(show);
+    return () => void signOutListeners.delete(show);
+  }, []);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteText, setDeleteText] = useState('');
@@ -89,17 +116,32 @@ export function AuthPage() {
     setConfirmDelete(false);
     setDeleteText('');
 
+    const accountId = session?.user.id;
+    let problem = '';
     try {
       const { error: authError } = await auth.signOut({ scope: 'local' });
-
-      if (authError) throw authError;
-
-      setMessage('You have signed out.');
+      if (authError) problem = authError.message;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not sign out.');
-    } finally {
-      setBusy(false);
+      problem = err instanceof Error ? err.message : 'Could not sign out.';
     }
+    // the library can end the session here and still report that the server call failed
+    const stillIn = problem ? Boolean((await auth.getSession()).data.session) : false;
+    setBusy(false);
+    if (stillIn) return reportSignOut('', problem);
+
+    let note = 'You have signed out.',
+      failed = '';
+    if (removeLocal && accountId) {
+      try {
+        removeAccountData(accountId);
+        note += ' This account’s keys and contacts were removed from this device.';
+      } catch {
+        failed =
+          'This account’s data could not be removed. Clear this site’s data in your browser settings.';
+      }
+    }
+    if (problem) note += ' The server could not be reached to confirm it.';
+    reportSignOut(note, failed);
   }
 
   async function handleDeleteCloudData() {
@@ -145,7 +187,7 @@ export function AuthPage() {
 
       setMessage(
         'Your cloud application data has been deleted. ' +
-          'Cloud synchronization is disabled. ' +
+          'Cloud synchronization is now turned off for good. ' +
           'Your login account and local browser data remain.',
       );
     } catch (err) {
@@ -240,6 +282,16 @@ export function AuthPage() {
                   Signing out can discard temporary private keys in this and other open tabs.
                   <Link to="/lecture/keys"> Open My Keys to export or remember them.</Link>
                 </p>
+                <p>Saved keys and contacts stay on this device unless you remove them.</p>
+                <label className="account-check">
+                  <input
+                    type="checkbox"
+                    checked={removeLocal}
+                    onChange={(event) => setRemoveLocal(event.target.checked)}
+                  />{' '}
+                  Also remove this account’s keys and contacts from this device (for a shared
+                  computer). Download any private key you still need first.
+                </label>
                 <button type="button" onClick={handleSignOut} disabled={busy}>
                   Sign out of this browser
                 </button>{' '}
@@ -267,11 +319,14 @@ export function AuthPage() {
           <section className="account-danger">
             <h2>Delete My Cloud Data</h2>
 
-            <p>Delete your cloud public keys, contacts, practice progress, and shared-key links.</p>
+            <p>
+              Delete your cloud public keys, contacts, shared-key links and any saved practice
+              results.
+            </p>
 
             <p>
-              Your authentication account and local browser data will remain. This disables cloud
-              writes for this account.
+              Your login account and the data in this browser remain. Cloud sync is then turned off
+              for this account for good: it cannot be turned on again.
             </p>
 
             {!confirmDelete ? (

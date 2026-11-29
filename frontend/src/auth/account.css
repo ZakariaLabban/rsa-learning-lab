@@ -82,6 +82,12 @@
   color: var(--ink);
   font: 1rem var(--sans);
 }
+.lecture .account-sheet .account-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0 0 1rem;
+}
 .lecture .account-sheet button {
   margin: 0.2rem 0.25rem 0.2rem 0;
   white-space: normal;

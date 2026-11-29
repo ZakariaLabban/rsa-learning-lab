@@ -128,16 +128,15 @@ test('after the first visit, deep links reload offline and keygen/encrypt/decryp
   await expect(page.getByRole('heading', { name: 'Why RSA works' })).toBeVisible();
 
   await page.goto(`${ORIGIN}/lecture/keys`);
-  await page.getByRole('tab', { name: 'Generate a real key' }).click();
   await page.getByLabel('Key size').selectOption('1024');
-  await page.getByRole('button', { name: 'Generate a key', exact: true }).click();
+  await page.getByRole('button', { name: 'Make my key', exact: true }).click();
   await expect(page.locator('.keylist').first().locator('.keycard')).toHaveCount(1, {
     timeout: 90000,
   });
   await page.goto(`${ORIGIN}/lecture/messages`);
   await page.getByLabel('Message to encrypt').fill('Offline message');
   await page.getByRole('button', { name: 'Encrypt message', exact: true }).click();
-  await page.getByRole('button', { name: 'Use the envelope I just made' }).click();
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
   await expect(page.locator('.recovered')).toHaveText('Offline message');
 

@@ -18,7 +18,7 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
       try {
         if (!navigator.mediaDevices?.getUserMedia)
           throw new Error(
-            'Camera unavailable. Use HTTPS, or upload a QR image / .pub file instead.',
+            'Camera unavailable. Use HTTPS, or upload a QR image or paste the public key instead.',
           );
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
@@ -62,7 +62,7 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
         if (!stopped) {
           setError(
             (e as Error).name === 'NotAllowedError'
-              ? 'Camera permission denied. Allow camera access in your browser settings, or upload a QR image / .pub file.'
+              ? 'Camera permission denied. Allow camera access in your browser settings, or upload a QR image or paste the public key.'
               : (e as Error).message,
           );
           setActive(false);
@@ -113,7 +113,7 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
                 throw new Error('QR images must be at most 16 megapixels.');
               const value = await readQr(drawQrFrame(image, image.width, image.height));
               if (!value)
-                throw new Error('No QR code found. Try a sharper image or paste the .pub key.');
+                throw new Error('No QR code found. Try a sharper image or paste the public key.');
               setActive(false);
               callback.current(value);
             } catch (e) {

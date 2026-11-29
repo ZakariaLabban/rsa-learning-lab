@@ -14,8 +14,8 @@ it('shares only public fields, preserves the fingerprint and rejects private key
   expect((await parseContact(text)).fingerprint).toBe(alice.fingerprint);
   await expect(
     parseContact(keyPairFile(alice.name, alice.privateKey!, alice.fingerprint)),
-  ).rejects.toThrow('public-key .pub files only');
-  await expect(parseContact('https://example.com/key')).rejects.toThrow('valid public-key');
+  ).rejects.toThrow('public keys only');
+  await expect(parseContact('https://example.com/key')).rejects.toThrow('Paste a public key');
   const modified = JSON.parse(text);
   modified.n = String(BigInt(modified.n) + 2n);
   await expect(parseContact(JSON.stringify(modified))).rejects.toThrow('fingerprint');

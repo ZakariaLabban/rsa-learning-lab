@@ -1,4 +1,4 @@
-import { LessonArticle } from './parts';
+import { LessonArticle, withPowers } from './parts';
 import { useState } from 'react';
 import { whyRsaWorks, type WhyRsaRun } from './advanced';
 import { parseWhole, rsaSetup } from './model';
@@ -41,29 +41,30 @@ function ProofSteps({ run }: { run: WhyRsaRun }) {
       </p>
     </li>,
     <li key="2">
-      <h3>Step 2 · Encrypt: C = M^e mod n</h3>
+      <h3>{withPowers('Step 2 · Encrypt: C = M^e mod n')}</h3>
       <p>
-        C = <Pow base={fmt(M)} exp={fmt(setup.e)} /> mod {fmt(setup.n)} = <strong>{fmt(C)}</strong>
+        C = <Pow base={fmt(M)} exp={fmt(setup.e)} /> mod {fmt(setup.n)} ={' '}
+        <strong className="val">{fmt(C)}</strong>
       </p>
       <Collapse title="Show the squaring and multiplying">
         <HandMethod run={run.encrypt} />
       </Collapse>
     </li>,
     <li key="3">
-      <h3>Step 3 · Unlocking computes C^d = M^(ed)</h3>
+      <h3>{withPowers('Step 3 · Unlocking computes C^d = M^(ed)')}</h3>
       <p>
         C<sup>d</sup> = (M<sup>e</sup>)<sup>d</sup> = M<sup>ed</sup> = M<sup>1 + kφ(n)</sup> = M ×
         (M<sup>φ(n)</sup>)<sup>k</sup> (mod n).
       </p>
     </li>,
     <li key="4">
-      <h3>Step 4 · Euler’s theorem: M^φ(n) = 1</h3>
+      <h3>{withPowers('Step 4 · Euler’s theorem: M^φ(n) = 1')}</h3>
       {run.euler ? (
         <>
           <p>
             gcd(M, n) = gcd({fmt(M)}, {fmt(setup.n)}) = 1, so Euler applies:{' '}
             <Pow base={fmt(M)} exp={fmt(setup.phi)} /> mod {fmt(setup.n)} ={' '}
-            <strong>{fmt(run.euler.result)}</strong>.
+            <strong className="val">{fmt(run.euler.result)}</strong>.
           </p>
           <Collapse title="Show this power calculated">
             <HandMethod run={run.euler} />
@@ -83,7 +84,7 @@ function ProofSteps({ run }: { run: WhyRsaRun }) {
       <h3>Step 5 · Check with the real numbers</h3>
       <p>
         M = C<sup>d</sup> mod n = <Pow base={fmt(C)} exp={fmt(setup.d)} /> mod {fmt(setup.n)} ={' '}
-        <strong>{fmt(run.recovered)}</strong>
+        <strong className="val">{fmt(run.recovered)}</strong>
         {run.recovered === M ? ' — the original message. ✓' : ' — does not match!'}
       </p>
       <Collapse title="Show this power calculated">
@@ -167,8 +168,9 @@ export function WhyPage() {
       <h2>Two facts to know</h2>
       <ol className="lines">
         <li>
-          <b>φ(n) for RSA.</b> φ(n) counts the numbers from 1 to n that share no factor with n. For
-          n = p × q with p and q prime, φ(n) = (p − 1)(q − 1). For example φ(187) = 16 × 10 = 160.
+          <b>φ(n) for RSA.</b> φ(n) counts the numbers from 1 to n that share no factor with n other
+          than 1. For n = p × q with p and q prime, φ(n) = (p − 1)(q − 1). For example φ(187) = 16 ×
+          10 = 160.
         </li>
         <li>
           <b>Euler’s theorem.</b> If gcd(M, n) = 1, then{' '}
