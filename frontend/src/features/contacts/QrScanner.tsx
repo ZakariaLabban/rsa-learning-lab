@@ -1,10 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawQrFrame, readQr } from './qr';
 
+// the browser's own camera errors are too technical to show
+function cameraProblem(cause: unknown): string {
+  const { name, message } = cause as Error;
+  if (name === 'NotAllowedError')
+    return 'Camera permission denied. Allow camera access in your browser settings, or upload a QR image or paste the public key.';
+  if (name === 'NotFoundError')
+    return 'No camera was found on this device. Upload a QR image or paste the public key.';
+  if (cause instanceof DOMException)
+    return 'The camera could not be started. Another app may be using it. Upload a QR image or paste the public key.';
+  return message;
+}
+
 export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
   const video = useRef<HTMLVideoElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const callback = useRef(onRead);
   useEffect(() => {
     callback.current = onRead;
@@ -14,6 +27,10 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
     let stopped = false;
     let stream: MediaStream | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // closing the section or changing tabs only hides the scanner, so switch the camera off
+    const watch = setInterval(() => {
+      if (box.current?.closest('details:not([open]), [hidden]')) setActive(false);
+    }, 300);
     async function start() {
       try {
         if (!navigator.mediaDevices?.getUserMedia)
@@ -60,11 +77,7 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
         if (!stopped) void scan();
       } catch (e) {
         if (!stopped) {
-          setError(
-            (e as Error).name === 'NotAllowedError'
-              ? 'Camera permission denied. Allow camera access in your browser settings, or upload a QR image or paste the public key.'
-              : (e as Error).message,
-          );
+          setError(cameraProblem(e));
           setActive(false);
         }
       }
@@ -72,13 +85,14 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
     void start();
     return () => {
       stopped = true;
+      clearInterval(watch);
       clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, [active]);
 
   return (
-    <div className="qr-scanner">
+    <div className="qr-scanner" ref={box}>
       <button
         className="secondary-button"
         onClick={() => {
@@ -108,7 +122,11 @@ export function QrScanner({ onRead }: { onRead: (value: string) => void }) {
             try {
               if (file.size > 10 * 1024 * 1024)
                 throw new Error('Choose a QR image of at most 10 MiB.');
-              image = await createImageBitmap(file);
+              image = await createImageBitmap(file).catch(() => {
+                throw new Error(
+                  'This file could not be read as a picture. Choose a PNG, JPEG or WebP image of the QR code.',
+                );
+              });
               if (image.width * image.height > 16000000)
                 throw new Error('QR images must be at most 16 megapixels.');
               const value = await readQr(drawQrFrame(image, image.width, image.height));

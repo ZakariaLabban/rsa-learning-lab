@@ -667,7 +667,7 @@ test('long numbers and the QR scanner fit a narrow phone', async ({ page }) => {
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
   await page.goto('/lecture/keys?tab=people');
-  await page.getByText('Scan their QR code with the camera').click();
+  await page.getByText('Scan or upload their QR code').click();
   await expect(page.getByRole('button', { name: 'Scan public-key QR' })).toBeVisible();
   expect(await fits()).toBe(true);
   await page.goto(`/lecture/power?a=${'9'.repeat(40)}&b=${'9'.repeat(27)}&n=${'8'.repeat(39)}1`);
@@ -851,4 +851,61 @@ test('without a share menu there is no share button', async ({ page }) => {
   await page.getByRole('button', { name: 'Encrypt message' }).click();
   await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+});
+
+// a stand-in camera that shows an empty picture and remembers whether it was switched off
+async function fakeCamera(page: Page) {
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d')!.fillRect(0, 0, 10, 10);
+      const stream = canvas.captureStream(5);
+      Object.assign(window, { cameraTrack: stream.getTracks()[0] });
+      return stream;
+    };
+  });
+}
+const cameraState = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { cameraTrack?: MediaStreamTrack }).cameraTrack?.readyState,
+  );
+
+test('the camera switches off when the scanner is hidden', async ({ page }) => {
+  const scan = async () => {
+    await page.getByRole('button', { name: 'Scan public-key QR' }).click();
+    await expect.poll(() => cameraState(page)).toBe('live');
+  };
+  await page.goto('/lecture/keys?tab=people');
+  await fakeCamera(page);
+  const section = page.getByText('Scan or upload their QR code');
+  await section.click();
+  await scan();
+  await section.click();
+  await expect.poll(() => cameraState(page)).toBe('ended');
+
+  await page.goto('/lecture/messages');
+  await fakeCamera(page);
+  await page.getByLabel('Who is it for?').selectOption({ label: '+ Add a new person…' });
+  await section.click();
+  await scan();
+  await page.getByRole('tab', { name: 'Receive' }).click();
+  await expect.poll(() => cameraState(page)).toBe('ended');
+});
+
+test('camera and picture problems are explained in plain words', async ({ page }) => {
+  await page.goto('/lecture/keys?tab=people');
+  await page.getByText('Scan or upload their QR code').click();
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException('Requested device not found', 'NotFoundError');
+    };
+  });
+  await page.getByRole('button', { name: 'Scan public-key QR' }).click();
+  await expect(page.getByRole('alert')).toContainText('No camera was found');
+  await page.getByLabel('Or upload a QR image').setInputFiles({
+    name: 'broken.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not a picture'),
+  });
+  await expect(page.getByRole('alert')).toContainText('could not be read as a picture');
 });
