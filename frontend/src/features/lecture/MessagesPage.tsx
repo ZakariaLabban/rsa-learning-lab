@@ -22,6 +22,7 @@ import {
   textCapacity,
   type PaddingMode,
 } from '../encrypt/model';
+import { looksLikeJwe } from '../../engine/standard';
 import { messageJob } from '../messages/client';
 import { FORMAT_NAMES, TEXT_TYPE, type MessageFormat, type Opened } from '../messages/model';
 import { isPractice, signatureNote, startingRecipient, startingSigner } from '../messages/people';
@@ -58,6 +59,7 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
 ];
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
+const size = (bytes: number) => `${bytes.toLocaleString()} ${bytes === 1 ? 'byte' : 'bytes'}`;
 
 const ADD = '__add__';
 const ONCE = '__once__';
@@ -103,8 +105,8 @@ function WhatHappened({ result }: { result: Result }) {
             )}
             <li>A fresh random AES-256 key was made.</li>
             <li>
-              AES-GCM locked the{' '}
-              {result.file ? `${result.file.size.toLocaleString()} bytes of the file` : 'message'}.
+              AES-GCM locked the {result.file ? `${size(result.file.size)} of the file` : 'message'}
+              .
             </li>
             <li>RSA-OAEP locked the AES key with {who}’s public key.</li>
             <li>
@@ -235,7 +237,11 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
         if (!file) throw new Error('Choose a file first.');
         checkFileSize(file.size);
       }
-      const data = kind === 'file' ? new Uint8Array(await file!.arrayBuffer()) : utf8.encode(text);
+      const readFile = () =>
+        file!.arrayBuffer().catch(() => {
+          throw new Error('The file could not be read. If it changed or moved, choose it again.');
+        });
+      const data = kind === 'file' ? new Uint8Array(await readFile()) : utf8.encode(text);
       const sealed = await messageJob({
         type: 'seal',
         method: effective,
@@ -349,7 +355,11 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
             { id: 'file', label: 'A file' },
           ]}
           value={kind}
-          onChange={setKind}
+          onChange={(next) => {
+            // the file box starts empty again, so forget the file that was in it
+            setFile(null);
+            setKind(next);
+          }}
         />
         <TabPanel id="send" value={kind}>
           {kind === 'text' ? (
@@ -382,7 +392,7 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
               />
               {file && (
                 <small>
-                  {file.name} · {file.size.toLocaleString()} bytes
+                  {file.name} · {size(file.size)}
                 </small>
               )}
             </div>
@@ -652,7 +662,10 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
         ? ''
         : waitingKeys(keyring.getState().entries, copies).length
           ? ' A key saved in your account is not on this device yet: get it with your password in step 1 above, then press Decrypt again.'
-          : ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.';
+          : // other tools make bare ciphertext the lab cannot read, so a new key would not help
+            !looksLikeJwe(text.replace(/\s+/g, ''))
+            ? ''
+            : ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.';
       setError(
         holderId
           ? `${reason} You chose to decrypt with one specific private key. If the message was locked for someone else, choose “Any of my keys”.`
@@ -760,14 +773,26 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
           <div className="result" role="status">
             {opened.text !== null ? (
               <>
-                <p>Decrypted with {opener ? <b>{opener.name}</b> : 'your'}’s private key:</p>
-                <p className="recovered">{opened.text}</p>
+                <p>
+                  Decrypted with{' '}
+                  {opener ? (
+                    <>
+                      <b>{opener.name}</b>’s private key:
+                    </>
+                  ) : (
+                    'your private key:'
+                  )}
+                </p>
+                {opened.text ? (
+                  <p className="recovered">{opened.text}</p>
+                ) : (
+                  <p className="note">The message is empty.</p>
+                )}
               </>
             ) : (
               <>
                 <p>
-                  Decrypted the file <b>{opened.filename}</b> ({opened.data.length.toLocaleString()}{' '}
-                  bytes).
+                  Decrypted the file <b>{opened.filename}</b> ({size(opened.data.length)}).
                 </p>
                 <button
                   type="button"

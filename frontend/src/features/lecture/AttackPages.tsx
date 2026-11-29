@@ -81,7 +81,7 @@ function FactorSteps({ run, e, C }: { run: CrackRun; e: bigint; C: bigint }) {
           <div
             className="table-wrap"
             tabIndex={0}
-            role="region"
+            role="group"
             aria-label="Table, scrolls sideways on narrow screens"
           >
             <table className="grid">
@@ -306,13 +306,7 @@ function BroadcastSteps({
             gives M<sup>{fmt(e)}</sup> modulo n₁n₂…
           </p>
           <Collapse title="Show the CRT calculation" open>
-            <ol className="mr-steps">
-              <CrtCards
-                crt={crt}
-                shown={crt.rows.length + 3}
-                from="Residues are the ciphertexts."
-              />
-            </ol>
+            <CrtCards crt={crt} shown={crt.rows.length + 3} from="Residues are the ciphertexts." />
           </Collapse>
         </>
       ),
@@ -407,7 +401,7 @@ export function BroadcastPage() {
     setFields((old) => ({ ...old, [key]: value }));
   return (
     <LessonArticle>
-      <LessonHeader title="Same message, three recipients, e = 3" />
+      <LessonHeader title="Same message, several recipients, small e" />
       <Idea>
         A small e makes encryption fast, but if one message M is sent to e different people, the
         attacker can combine the ciphertexts with the CRT and take an ordinary root. No factoring

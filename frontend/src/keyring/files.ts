@@ -35,6 +35,11 @@ function fail(reason: string): never {
   throw new KeyFileError(reason);
 }
 
+// characters that cannot be seen or that turn text around, used to disguise one name as another
+const HIDDEN = /[\u200b\u202a-\u202e\u2066-\u2069\ufeff]/g;
+export const withoutHidden = (value: unknown) =>
+  typeof value === 'string' ? value.replace(HIDDEN, '') : value;
+
 export function cleanName(value: unknown, fallback?: string): string {
   if (value === undefined || value === null || value === '') {
     if (fallback !== undefined) return fallback;
@@ -68,6 +73,17 @@ export function checkPublicKey(key: PublicKey): void {
   }
 }
 
+// a real modulus is made of two different primes, so it is never a square
+function isSquare(n: bigint): boolean {
+  let root = n,
+    next = (root + 1n) / 2n;
+  while (next < root) {
+    root = next;
+    next = (root + n / root) / 2n;
+  }
+  return root * root === n;
+}
+
 /**
  * Extra checks for a public key somebody pasted or sent: a real one has an odd exponent
  * of at least 3 and an odd modulus that is not itself prime.
@@ -75,7 +91,7 @@ export function checkPublicKey(key: PublicKey): void {
 function checkImportedPublicKey(key: PublicKey): void {
   checkPublicKey(key);
   if (key.e < 3n || key.e % 2n === 0n) fail('The public exponent e must be odd and at least 3.');
-  if (key.n % 2n === 0n || probablePrime(key.n, 8))
+  if (key.n % 2n === 0n || probablePrime(key.n, 8) || isSquare(key.n))
     fail('This modulus n is not a product of two odd primes, so it is not a safe RSA key.');
 }
 
@@ -98,13 +114,20 @@ export function privateFromParts(p: bigint, q: bigint, e: bigint, d: bigint): Pr
   return { p, q, n, e, d, phi, lambda, dp: d % (p - 1n), dq: d % (q - 1n), qInv: inverse(q, p) };
 }
 
+const SSH_KEY =
+  'This is a key in the SSH format, which the lab cannot read. Convert a copy first: ssh-keygen -p -m PKCS8 -f yourkey';
+
 function record(text: string): Record<string, unknown> {
   if (typeof text !== 'string' || text.length > MAX_FILE_CHARS) fail('The key file is too large.');
+  if (!text.trim()) fail('Paste a key or choose a key file first.');
+  if (/^\s*(ssh-|ecdsa-)/.test(text)) fail(SSH_KEY);
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    fail('This is not a key file (it is not valid JSON).');
+    fail(
+      'This is not a key file. Paste the whole key, starting with its “-----BEGIN” line, or choose the file.',
+    );
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('This is not a key file.');
   return value as Record<string, unknown>;
@@ -217,7 +240,7 @@ export function fileSlug(name: string): string {
   return (
     name
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 40) || 'key'
   );

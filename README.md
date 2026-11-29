@@ -2,9 +2,7 @@
 
 An educational RSA application for EECE 455/632, Project 12. The working core runs
 in the browser: exact 1024/2048-bit key generation, textbook/OAEP encryption,
-message recovery, private-component inspection and repeat-encryption experiments.
-The Learn/Break shell has light/dark themes, mobile navigation and direct routes;
-unfinished lessons are clearly marked as planned.
+message recovery, signatures, and lessons that work through the course tables.
 
 ## Run locally
 
@@ -50,21 +48,19 @@ production router in `App.tsx` and review its navigation and tests.
 
 ## Key handling and limitations
 
-Keys live in this tab's memory, with the last eight keys available in its history.
-Refreshing clears them. Private values appear only after Reveal; they are never
-uploaded. Local private-key persistence and import/export are separate work in #8.
-The existing public-key export contains public components only.
+Private keys stay in the open tab and are forgotten on reload, unless the user chooses to keep
+them in the browser (saved unencrypted). Keys and public keys can be downloaded and imported as
+standard PEM text. Signed-in users can sync public keys and contacts, make share links, and save a
+copy of a private key that the browser encrypts with their password before uploading it. A
+forgotten password cannot be reset. See [standard formats](docs/standard-formats.md) and
+[Supabase setup](supabase/README.md).
 
-The custom math, OAEP and PSS code is educational, unaudited and not constant-time.
-Use demonstration data. 1024-bit RSA is retained for the assignment; 2048 is the
-default. Textbook encryption is deterministic and provides no integrity guarantee.
-OAEP-SHA256 has a 62-byte capacity at 1024 bits and 190 bytes at 2048; count UTF-8
-bytes rather than characters. The current textbook text UI allows one block
-(127/255 bytes). The Messages page writes standard formats that other tools
-open: JWE (and PS256 JWS) for hybrid messages and files, and plain base64 for OAEP and
-textbook RSA. Keys import and export as PEM. See [standard formats](docs/standard-formats.md).
-The older `rsa-lab.v2:` envelope can still be decrypted. Old v1 envelopes require the old app
-to recover plaintext before re-encryption.
+The custom math, OAEP and PSS code is educational, unaudited and not constant-time. Do not protect
+real secrets with it. 1024-bit RSA is retained for the assignment; 2048 is the default. Textbook
+encryption is deterministic and provides no integrity guarantee. OAEP-SHA256 has a 62-byte
+capacity at 1024 bits and 190 bytes at 2048; count UTF-8 bytes rather than characters. The older
+`rsa-lab.v2:` envelope can still be decrypted. Old v1 envelopes require the old app to recover
+plaintext before re-encryption.
 
 Generation runs in a cancellable worker with real candidate counts. Cancelled
 or stale work cannot replace the active key. Encryption/decryption use workers

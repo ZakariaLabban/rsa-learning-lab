@@ -144,7 +144,7 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
     'Walk through factoring n, rebuilding the private key and recovering the message.',
   ),
   '/lecture/small-e': calculated(
-    'The same unpadded message is sent to three recipients with e = 3. Combine the ciphertexts and recover the message.',
+    'The same unpadded message is sent to several recipients with a small e. Combine the ciphertexts and recover the message.',
     'You will see why a low exponent and repeated textbook messages can be a dangerous combination.',
     'Choose a message, exponent and three moduli that share no factor other than 1. The lab calculates the ciphertexts for you. Start with the prepared example.',
     'Advance through the CRT combination, then the cube root. Check the recovered message against all three ciphertexts.',

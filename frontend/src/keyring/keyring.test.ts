@@ -191,7 +191,7 @@ describe('key files', () => {
     const pair = JSON.parse(keyPairFile('k', toy, await fingerprint(toy)));
     const bad = (change: Record<string, unknown>) => JSON.stringify({ ...pair, ...change });
     const cases: [string, string][] = [
-      ['not json', 'not valid JSON'],
+      ['not json', 'not a key file'],
       ['[]', 'not a key file'],
       [JSON.stringify({ format: 'something' }), 'Unknown key file format'],
       [JSON.stringify({ format: 'rsa-lab-public-v1' }), 'v1'],
@@ -239,6 +239,6 @@ describe('recipients', () => {
       source: 'pasted',
     });
     expect('d' in pasted.key).toBe(false);
-    await expect(recipientFromPaste('hello')).rejects.toThrow('not valid JSON');
+    await expect(recipientFromPaste('hello')).rejects.toThrow('not a key file');
   });
 });

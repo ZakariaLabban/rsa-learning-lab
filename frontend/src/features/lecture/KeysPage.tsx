@@ -7,6 +7,7 @@ import { teachingKey } from '../../engine/keys/keygen';
 import { privatePem, publicPem } from '../../engine/standard/pem';
 import { fileSlug, isChecked, useKeyring, useKeyringStore, type KeyEntry } from '../../keyring';
 import { useAuth } from '../../auth/AuthProvider';
+import { useSyncStatus } from '../../auth/CloudSyncProvider';
 import { ShareLinks } from '../contacts/ShareLinks';
 import { deleteLockedKey } from '../../lib/supabase';
 import { AccountCopy, useAccountCopies, type AccountCopies } from './AccountCopy';
@@ -208,14 +209,17 @@ function MyKey({ entry, kept, copies }: { entry: KeyEntry; kept: boolean; copies
       ) : (
         <p className="warn">
           This device does not hold the private key, so it cannot confirm that this key is yours. Do
-          not share it from here. To use it, add its private key with “Import your own RSA key”. If
-          you do not recognise it, delete it.
+          not share it from here. To use it, add its private key with “Import your own RSA key”. A
+          key you made before signing in is still in the guest profile: sign out to reach it. If you
+          do not recognise this key, delete it.
         </p>
       )}
       <AccountCopy entry={entry} copies={copies} />
       <Numbers entry={entry} />
       <Collapse title="Rename or delete">
         <Manage
+          // starts again when the name changes elsewhere, so an old name is not saved back
+          key={entry.name}
           entry={entry}
           remove={`Delete “${entry.name}”? ${where}Messages locked for it can no longer be opened here.${link}${accountId ? ' Any saved copy of it in your account is deleted too.' : ''}`}
           before={accountId ? deleteCopy : undefined}
@@ -274,7 +278,7 @@ function Person({ entry }: { entry: KeyEntry }) {
       )}
       <Numbers entry={entry} />
       <Collapse title="Rename or delete">
-        <Manage entry={entry} remove={`Delete the contact “${entry.name}”?`} />
+        <Manage key={entry.name} entry={entry} remove={`Delete the contact “${entry.name}”?`} />
       </Collapse>
     </li>
   );
@@ -432,11 +436,18 @@ function ImportKey() {
 function MyKeys({ session }: { session: Session }) {
   const { accountId } = useAuth();
   const copies = useAccountCopies();
+  const status = useSyncStatus();
   const state = useKeyring();
   const mine = state.entries.filter((entry) => entry.source === 'mine');
   const practice = state.entries.filter(isPractice);
   return (
     <>
+      {(status === 'error' || status === 'offline' || status === 'partial') && (
+        <p className="warn" role="status">
+          Your keys and contacts are not fully synced with your account.{' '}
+          <Link to="/account">See Cloud Sync on the Account page.</Link>
+        </p>
+      )}
       <div data-guide="my-keys">
         <KeyMade
           session={session}
@@ -542,10 +553,11 @@ function People() {
 
 export function KeysPage() {
   const state = useKeyring();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<'mine' | 'people'>(
-    params.get('tab') === 'people' ? 'people' : 'mine',
-  );
+  const [params, setParams] = useSearchParams();
+  // the address holds the tab, so a reload stays on it
+  const tab: 'mine' | 'people' = params.get('tab') === 'people' ? 'people' : 'mine';
+  const setTab = (next: 'mine' | 'people') =>
+    setParams(next === 'people' ? { tab: next } : {}, { replace: true });
   // held by the page, so changing tabs does not stop a key being made
   const session = useBrowserSession();
   const people = state.entries.filter((entry) => entry.source === 'contact').length;

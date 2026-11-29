@@ -84,7 +84,12 @@ export function AuthPage() {
 
       setMessage('Check your email for a sign-in link.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send the sign-in link.');
+      const reason = err instanceof Error ? err.message : '';
+      setError(
+        !reason || /fetch|network/i.test(reason)
+          ? 'Could not send the sign-in link. Check your connection and try again.'
+          : reason,
+      );
     } finally {
       setBusy(false);
     }

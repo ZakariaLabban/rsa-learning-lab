@@ -57,7 +57,7 @@ function GcdSteps({ run }: { run: GcdRun }) {
       <div
         className="table-wrap"
         tabIndex={0}
-        role="region"
+        role="group"
         aria-label="Table, scrolls sideways on narrow screens"
       >
         <table className="grid">
@@ -256,7 +256,7 @@ export function EeaTable({
         className="table-wrap"
         ref={wrap}
         tabIndex={0}
-        role="region"
+        role="group"
         aria-label="Table, scrolls sideways on narrow screens"
       >
         <table className={`grid eea${hideSkip ? ' hide-skip' : ''}`}>
@@ -492,7 +492,14 @@ export function InversePage() {
   };
   const [mText, setM] = useState(startM),
     [bText, setB] = useState(startB),
-    [error, setError] = useState(''),
+    [error, setError] = useState(() => {
+      try {
+        compute(startM, startB);
+        return '';
+      } catch (cause) {
+        return cause instanceof Error ? cause.message : String(cause);
+      }
+    }),
     [run, setRun] = useState<EeaResult | null>(() => {
       try {
         return compute(startM, startB);
@@ -524,6 +531,7 @@ export function InversePage() {
       <Words terms={['mod', 'inverse', 'gcd', 'coprime']} />
       <InputForm
         summary={run ? `b = ${run.b}, m = ${run.m}` : 'no numbers yet'}
+        startOpen={!run}
         onSubmit={() => calculate()}
         onExample={() => {
           setM('1759');
@@ -539,7 +547,7 @@ export function InversePage() {
         <>
           {run.reduced && (
             <p className="note">
-              b is larger than m, so it is first reduced: b mod m = {fmt(run.b)}.
+              b is not smaller than m, so it is first reduced: b mod m = {fmt(run.b)}.
             </p>
           )}
           <EeaSteps key={`${run.m}-${run.b}`} run={run} />
