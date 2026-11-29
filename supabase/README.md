@@ -1,6 +1,6 @@
 # Supabase setup for RSA Learning Lab
 
-The browser app remains usable as a guest. Supabase stores only explicitly allowed public data: public RSA keys, contacts, practice progress, account preferences and revocable public-key links. Private RSA material (`d`, `p`, `q`, `dp`, `dq`, and `qInv`) is not part of the schema.
+The browser app remains usable as a guest. Supabase stores only explicitly allowed public data: public RSA keys, contacts, practice progress, account preferences and revocable public-key links. Readable private RSA material (`d`, `p`, `q`, `dp`, `dq`, and `qInv`) is never stored. A user may choose to save a private key as a copy that the browser encrypted with their password (`encrypted_keys`: AES-256-GCM, with the key derived by PBKDF2-SHA256); the password never reaches the server.
 
 ## Project setup
 

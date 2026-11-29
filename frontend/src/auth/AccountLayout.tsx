@@ -48,7 +48,8 @@ export function AccountLayout({ children }: { children: ReactNode }) {
             <span>d, n</span>
           </div>
           <p className="account-small">
-            Every lesson works without signing in. Your private RSA keys stay on this device.
+            Every lesson works without signing in. Your private RSA keys stay on this device unless
+            you save a locked copy to your account.
           </p>
           <Link to="/lecture/start">New to RSA? Start here →</Link>
         </aside>
