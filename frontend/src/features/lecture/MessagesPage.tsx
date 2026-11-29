@@ -11,8 +11,10 @@ import {
   recipientFromEntry,
   useKeyring,
   useKeyringStore,
+  type KeyEntry,
   type Recipient,
 } from '../../keyring';
+import { AccountCopy, useAccountCopies, type AccountCopies } from './AccountCopy';
 import {
   knownSenders,
   recipientLimits,
@@ -542,8 +544,14 @@ function SignatureLine({
   return <p className={`sigline ${tone}`}>{text}</p>;
 }
 
+// my keys that are saved in the account but whose private part is not on this device
+const waitingKeys = (entries: readonly KeyEntry[], copies: AccountCopies) =>
+  entries.filter(
+    (entry) => entry.source === 'mine' && !entry.privateKey && copies.saved?.has(entry.fingerprint),
+  );
+
 // your own key comes first: without one nobody can write to you
-function MyAddress() {
+function MyAddress({ copies }: { copies: AccountCopies }) {
   const keys = useKeyring();
   const session = useBrowserSession();
   const mine = keys.entries.filter(
@@ -551,17 +559,40 @@ function MyAddress() {
   );
   const [id, setId] = useState('');
   const shared = mine.find((entry) => entry.id === id) ?? mine.at(-1);
+  const waiting = waitingKeys(keys.entries, copies);
+  const looking = Boolean(copies.accountId) && !copies.saved && !copies.failed;
+  const needKey = (
+    <>
+      <p>
+        <b>To receive messages you first need your own key.</b>
+      </p>
+      <MakeMyKey id="receive" session={session} />
+    </>
+  );
   return (
     <div className="inline-panel">
       <KeyMade session={session} next="Now give the sender your public key, shown below." />
       {keys.storageProblem && !session.made && <p className="error">{keys.storageProblem}</p>}
-      {!shared ? (
-        <>
+      {waiting.map((entry) => (
+        <div key={entry.id}>
           <p>
-            <b>To receive messages you first need your own key.</b>
+            <b>“{entry.name}” is saved in your account.</b> Get it with your password to read
+            messages sent to it.
           </p>
-          <MakeMyKey id="receive" session={session} />
-        </>
+          <AccountCopy entry={entry} copies={copies} />
+        </div>
+      ))}
+      {!shared ? (
+        looking ? (
+          <p role="status">Looking for keys saved in your account…</p>
+        ) : waiting.length ? (
+          <Collapse title="Make a new key instead">
+            <p className="warn">A new key cannot open messages locked for your saved one.</p>
+            <MakeMyKey id="receive" session={session} />
+          </Collapse>
+        ) : (
+          needKey
+        )
       ) : (
         <Collapse title="Your public key and fingerprint" open lazy>
           {mine.length > 1 && (
@@ -593,6 +624,7 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
   const picker = useRef<HTMLInputElement>(null);
   const [holderId, setHolderId] = useState('');
   const holders = keys.entries.filter((entry) => entry.privateKey);
+  const copies = useAccountCopies();
   const pool = holderId ? holders.filter((entry) => entry.id === holderId) : holders;
   const change = (value: string) => {
     setText(value);
@@ -616,9 +648,11 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
       );
     } catch (cause) {
       const reason = message(cause);
-      const lost = reason.includes('None of your private keys')
-        ? ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.'
-        : '';
+      const lost = !reason.includes('None of your private keys')
+        ? ''
+        : waitingKeys(keyring.getState().entries, copies).length
+          ? ' A key saved in your account is not on this device yet: get it with your password in step 1 above, then press Decrypt again.'
+          : ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.';
       setError(
         holderId
           ? `${reason} You chose to decrypt with one specific private key. If the message was locked for someone else, choose “Any of my keys”.`
@@ -633,7 +667,7 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
   return (
     <section aria-label="Receive a message">
       <Task number={1} title="Give the sender your public key">
-        <MyAddress />
+        <MyAddress copies={copies} />
       </Task>
       <Task number={2} title="Open the message you received">
         {text.length > LONG_TEXT ? (

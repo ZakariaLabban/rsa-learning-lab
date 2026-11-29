@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveKey } from '../engine/math';
 import type { KeyEntry } from '../keyring';
 import { emptyProgress } from '../features/lessons/practiceProgress';
-import { selectPublicGuestData } from './publicGuestData';
+import { keepsCheck, selectPublicGuestData } from './publicGuestData';
 
 const privateKey = deriveKey(61n, 53n, 17n);
 
@@ -107,5 +107,25 @@ describe('Public guest data security', () => {
     progress.seen.push('practice.v1:intro:632:totient');
 
     expect(result.practiceProgress.seen).toEqual(['practice.v1:intro:632:modulus']);
+  });
+});
+
+describe('a guest tick on an imported contact', () => {
+  const checked: KeyEntry = {
+    ...myKey,
+    id: 'c1',
+    name: 'Study partner',
+    source: 'contact',
+    privateKey: undefined,
+    verified: true,
+    checkedHere: `${'a'.repeat(64)}:Study partner`,
+  };
+  it('carries over to the same key and name', () => {
+    expect(keepsCheck(checked, { ...checked, id: 'other', checkedHere: undefined })).toBe(true);
+  });
+  it('does not carry over to another name or key', () => {
+    expect(keepsCheck(checked, { ...checked, name: 'University Registrar' })).toBe(false);
+    expect(keepsCheck(checked, { ...checked, fingerprint: 'b'.repeat(64) })).toBe(false);
+    expect(keepsCheck({ ...checked, checkedHere: undefined }, checked)).toBe(false);
   });
 });

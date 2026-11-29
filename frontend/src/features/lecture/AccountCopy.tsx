@@ -3,24 +3,43 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { useKeyringStore, type KeyEntry } from '../../keyring';
 import { lockKey, MIN_PASSWORD, unlockKey } from '../../keyring/vault';
-import { deleteLockedKey, listLockedKeys, readLockedKey, saveLockedKey } from '../../lib/supabase';
+import {
+  deleteLockedKey,
+  isKeyListed,
+  listLockedKeys,
+  readCloudProfile,
+  readLockedKey,
+  saveLockedKey,
+} from '../../lib/supabase';
 import { Collapse } from './parts';
 
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 const OFFLINE = 'Your account could not be reached. Check your connection and try again.';
+const NOT_LISTED =
+  'Your account does not list this key, so other devices could not show a saved copy. It may still be syncing: wait a moment and try again. If you deleted it on another device, download the private key, delete it here and import it again.';
 
 // which of my keys have a locked copy in the account. null while it is not known
 export function useAccountCopies() {
   const { accountId } = useAuth();
   const [saved, setSaved] = useState<ReadonlySet<string> | null>(null);
   const [failed, setFailed] = useState(false);
+  // true once the user deleted their cloud data, which stops all saving for good
+  const [off, setOff] = useState(false);
   useEffect(() => {
     setSaved(null);
     setFailed(false);
+    setOff(false);
     if (!accountId) return;
     let current = true;
-    listLockedKeys(accountId).then(
-      (marks) => current && setSaved(new Set(marks)),
+    Promise.all([
+      listLockedKeys(accountId),
+      readCloudProfile(accountId, new AbortController().signal),
+    ]).then(
+      ([marks, profile]) => {
+        if (!current) return;
+        setOff(profile.data?.sync_enabled === false);
+        setSaved(new Set(marks));
+      },
       () => current && setFailed(true),
     );
     return () => {
@@ -35,7 +54,7 @@ export function useAccountCopies() {
       return next;
     });
   }, []);
-  return { accountId, saved, failed, mark };
+  return { accountId, saved, failed, off, mark };
 }
 export type AccountCopies = ReturnType<typeof useAccountCopies>;
 
@@ -94,9 +113,12 @@ function Save({ entry, copies }: { entry: KeyEntry; copies: AccountCopies }) {
     void run(async () => {
       if (first !== second) throw new Error('The two passwords are not the same.');
       const locked = await lockKey(entry.privateKey!, entry.fingerprint, first, copies.accountId!);
-      await saveLockedKey(copies.accountId!, locked).catch(() => {
+      const offline = () => {
         throw new Error(OFFLINE);
-      });
+      };
+      if (!(await isKeyListed(copies.accountId!, entry.fingerprint).catch(offline)))
+        throw new Error(NOT_LISTED);
+      await saveLockedKey(copies.accountId!, locked).catch(offline);
       copies.mark(entry.fingerprint, true);
     }, 'Saved. Use the same password to get this key on another device.');
   };
@@ -212,6 +234,13 @@ export function AccountCopy({ entry, copies }: { entry: KeyEntry; copies: Accoun
   if (copies.failed)
     return <p className="note">Saved copies in your account cannot be reached right now.</p>;
   if (!copies.saved) return null;
+  if (copies.off)
+    return entry.privateKey ? (
+      <p className="note">
+        Saving to your account is off. You deleted your cloud data, which turned cloud sync off for
+        good.
+      </p>
+    ) : null;
   if (entry.privateKey) return <Save entry={entry} copies={copies} />;
   return copies.saved.has(entry.fingerprint) ? <Get entry={entry} copies={copies} /> : null;
 }

@@ -251,3 +251,17 @@ export async function deleteLockedKey(accountId: string, fingerprint: string) {
     .eq('fingerprint', fingerprint);
   if (error) throw error;
 }
+
+// whether other devices can see this key at all
+export async function isKeyListed(accountId: string, fingerprint: string) {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase
+    .from('public_keys')
+    .select('id')
+    .eq('user_id', accountId)
+    .eq('fingerprint', fingerprint)
+    .is('deleted_at', null)
+    .limit(1);
+  if (error) throw error;
+  return data.length > 0;
+}

@@ -639,6 +639,7 @@ test('a key saved with a password on one device is unlocked on another', async (
   await first.getByRole('button', { name: 'Make my key' }).click();
   const card = first.locator('[data-guide="my-keys"] li.keycard');
   await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => keys.length).toBe(1);
   await card.getByText('Save to my account', { exact: true }).first().click();
   await card.getByLabel(/^Password/).fill('too short');
   await card.getByLabel('Type the password again').fill('too short');
@@ -673,4 +674,148 @@ test('a key saved with a password on one device is unlocked on another', async (
   await other.getByRole('button', { name: 'Delete key' }).click();
   await expect(other).toHaveCount(0);
   expect(copies).toEqual([]);
+});
+
+test('saved copies are never left behind or promised when they cannot be used', async ({
+  browser,
+}) => {
+  test.skip(process.env.RSA_MOCK_AUTH !== '1', 'Requires mocked Supabase.');
+  test.setTimeout(120_000);
+  const stamp = { revision: 1, updated_at: '2026-11-29T00:00:00Z', deleted_at: null };
+  const state = {
+    keys: [] as Record<string, unknown>[],
+    copies: [] as Record<string, string>[],
+    fail: new Set<string>(),
+    listed: true,
+    syncOn: true,
+    deletes: 0,
+  };
+  const device = async (path = '/lecture/keys') => {
+    const context = await browser.newContext();
+    await disableLessonGuides(context);
+    await context.addInitScript(
+      ({ authStorageKey, accountA }) => {
+        localStorage.setItem(
+          authStorageKey,
+          JSON.stringify({
+            access_token: 'test-access-token',
+            refresh_token: 'test-refresh-token',
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            user: { id: accountA, email: 'a@example.test' },
+          }),
+        );
+      },
+      { authStorageKey, accountA },
+    );
+    await context.route(`${authOrigin}/**`, (route) => {
+      const url = new URL(route.request().url());
+      const method = route.request().method();
+      const table = url.pathname.split('/').pop()!;
+      if (state.fail.has(`${method} ${table}`)) return route.fulfill({ status: 500, json: {} });
+      if (table === 'profiles')
+        return route.fulfill({ json: [{ sync_enabled: state.syncOn, data_deleted_at: null }] });
+      if (table === 'exam_progress')
+        return route.fulfill({
+          json: [
+            {
+              user_id: accountA,
+              progress: {
+                version: 1,
+                attempts: 0,
+                correct: 0,
+                streak: 0,
+                best: 0,
+                seen: [],
+                topics: {},
+              },
+              ...stamp,
+            },
+          ],
+        });
+      if (table === 'public_keys') {
+        if (method === 'POST') {
+          const row = { ...route.request().postDataJSON(), ...stamp };
+          state.keys.push(row);
+          return route.fulfill({ status: 201, json: [row] });
+        }
+        // the app asks about one fingerprint before saving a copy
+        if (url.searchParams.has('fingerprint'))
+          return route.fulfill({ json: state.listed ? state.keys.slice(0, 1) : [] });
+        return route.fulfill({ json: method === 'GET' ? state.keys : [] });
+      }
+      if (table === 'encrypted_keys') {
+        if (method === 'POST') {
+          state.copies = [route.request().postDataJSON()];
+          return route.fulfill({ status: 201, json: [] });
+        }
+        if (method === 'DELETE') {
+          state.deletes++;
+          state.copies = [];
+          return route.fulfill({ status: 204 });
+        }
+        return route.fulfill({ json: state.copies });
+      }
+      return route.fulfill({ json: [] });
+    });
+    const page = await context.newPage();
+    await page.goto(path);
+    return page;
+  };
+  const password = 'correct horse battery';
+
+  const first = await device();
+  await first.getByLabel('Key size').selectOption('1024');
+  await first.getByRole('button', { name: 'Make my key' }).click();
+  const card = first.locator('[data-guide="my-keys"] li.keycard');
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => state.keys.length).toBe(1);
+  await card.locator('summary', { hasText: 'Save to my account' }).click();
+  await card.getByLabel(/^Password/).fill(password);
+  await card.getByLabel('Type the password again').fill(password);
+  // no other device would show this key, so saving it is refused
+  state.listed = false;
+  await card.getByRole('button', { name: 'Save to my account' }).click();
+  await expect(card.getByRole('alert')).toContainText('does not list this key');
+  expect(state.copies).toEqual([]);
+  state.listed = true;
+  await card.getByRole('button', { name: 'Save to my account' }).click();
+  await expect(card.getByRole('status')).toContainText('Saved.');
+
+  // a second device offers the saved key instead of only a new one
+  const second = await device('/lecture/messages');
+  await second.getByRole('tab', { name: 'Receive' }).click();
+  await expect(second.getByText('is saved in your account.')).toBeVisible();
+  await expect(second.getByText('Make a new key instead')).toBeVisible();
+  await second.getByLabel('The password you saved it with').fill(password);
+  await second.getByRole('button', { name: 'Get my key' }).click();
+  await expect(second.getByRole('button', { name: 'Copy my public key' })).toBeVisible();
+
+  // deleting while the list of copies cannot be read still removes the copy
+  state.fail.add('GET encrypted_keys');
+  const third = await device();
+  const lone = third.locator('[data-guide="my-keys"] li.keycard');
+  await expect(lone).toContainText('cannot be reached');
+  await lone.getByText('Rename or delete').click();
+  state.fail.add('DELETE encrypted_keys');
+  third.once('dialog', (dialog) => dialog.accept());
+  await lone.getByRole('button', { name: 'Delete key' }).click();
+  await expect(lone.getByRole('alert')).toContainText('was not deleted');
+  expect(state.copies).toHaveLength(1);
+  state.fail.delete('DELETE encrypted_keys');
+  third.once('dialog', (dialog) => dialog.accept());
+  await lone.getByRole('button', { name: 'Delete key' }).click();
+  await expect(lone).toHaveCount(0);
+  expect(state.deletes).toBe(1);
+  expect(state.copies).toEqual([]);
+
+  // after cloud data was deleted, saving is not offered
+  state.fail.clear();
+  state.syncOn = false;
+  const fourth = await device();
+  await fourth.getByLabel('Key size').selectOption('1024');
+  await fourth.getByRole('button', { name: 'Make my key' }).click();
+  await expect(fourth.getByText('Saving to your account is off.')).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(fourth.getByText('Save to my account', { exact: true })).toHaveCount(0);
 });

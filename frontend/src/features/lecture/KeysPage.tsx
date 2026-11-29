@@ -166,7 +166,7 @@ function MyKey({ entry, kept, copies }: { entry: KeyEntry; kept: boolean; copies
   const deleteCopy = async () => {
     await deleteLockedKey(accountId!, entry.fingerprint).catch(() => {
       throw new Error(
-        'The saved copy in your account could not be deleted, so nothing was removed. Check your connection.',
+        'Your account could not be reached, so the key was not deleted: a saved copy there has to go with it. Try again when you are online.',
       );
     });
     copies.mark(entry.fingerprint, false);
@@ -217,8 +217,8 @@ function MyKey({ entry, kept, copies }: { entry: KeyEntry; kept: boolean; copies
       <Collapse title="Rename or delete">
         <Manage
           entry={entry}
-          remove={`Delete “${entry.name}”? ${where}Messages locked for it can no longer be opened here.${link}${copied ? ' Its saved copy in your account is deleted too.' : ''}`}
-          before={copied ? deleteCopy : undefined}
+          remove={`Delete “${entry.name}”? ${where}Messages locked for it can no longer be opened here.${link}${accountId ? ' Any saved copy of it in your account is deleted too.' : ''}`}
+          before={accountId ? deleteCopy : undefined}
         />
       </Collapse>
     </li>
