@@ -57,8 +57,11 @@ export async function lockKey(
   password: string,
   accountId: string,
 ): Promise<LockedKey> {
-  if (Array.from(password).length < MIN_PASSWORD)
+  const typed = Array.from(password.trim());
+  if (typed.length < MIN_PASSWORD)
     throw new Error(`Use a password of at least ${MIN_PASSWORD} characters.`);
+  if (new Set(typed).size < 5)
+    throw new Error('This password is too easy to guess. Use more different characters.');
   const salt = randomBytes(16),
     iv = randomBytes(12);
   const sealed = await aesGcmEncrypt(

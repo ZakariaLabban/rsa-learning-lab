@@ -59,7 +59,7 @@ it('blocks stale keyring writes after another tab clears the active profile', as
   let cleared: string | null = null;
   const first = new Keyring(storage, STORAGE_KEY, () => cleared);
   await first.ready;
-  const contact = await first.addContact({ n: 187n, e: 7n }, 'Before clear');
+  const contact = await first.addContact({ n: 253n, e: 7n }, 'Before clear');
   const second = new Keyring(storage, STORAGE_KEY, () => cleared);
   await second.ready;
 
@@ -146,7 +146,7 @@ it('keeps private-key storage off when a stale tab saves a contact', async () =>
   expect(second.get(key.id)?.privateKey).toBeDefined();
 
   first.setRememberPrivate(false);
-  await second.addContact({ n: 187n, e: 7n }, 'Contact from a stale tab');
+  await second.addContact({ n: 253n, e: 7n }, 'Contact from a stale tab');
   const reopened = new Keyring(storage);
   await reopened.ready;
   expect(second.getState().rememberPrivate).toBe(false);
@@ -171,7 +171,7 @@ it('preserves keys saved by another tab without persisting this tab’s temporar
   const saved = await saving.addMine(deriveKey(17n, 19n, 5n), 'Remembered');
   const otherContact = await saving.addContact({ n: 221n, e: 11n }, 'Contact from the saving tab');
 
-  await stale.addContact({ n: 187n, e: 7n }, 'Contact from a stale tab');
+  await stale.addContact({ n: 253n, e: 7n }, 'Contact from a stale tab');
   const reopened = new Keyring(storage);
   await reopened.ready;
 
@@ -212,7 +212,7 @@ it('retries pending key additions and removals after a storage write fails', asy
   failNextSave = true;
   const added = await store.addMine(deriveKey(17n, 19n, 5n), 'Pending');
   expect(store.getState().storageProblem).toBeDefined();
-  await store.addContact({ n: 187n, e: 7n }, 'Contact');
+  await store.addContact({ n: 253n, e: 7n }, 'Contact');
   const restored = new Keyring(storage);
   await restored.ready;
   expect(restored.get(added.id)?.privateKey).toBeDefined();

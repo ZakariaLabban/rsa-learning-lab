@@ -134,6 +134,29 @@ test('phone width pages have no axe violations', async ({ page }) => {
   expect(found).toEqual([]);
 });
 
+test('headings, lists and named areas are in order on every lesson', async ({ page }) => {
+  test.setTimeout(180_000);
+  const found: Found[] = [];
+  for (const name of LESSONS) {
+    await page.goto(`/lecture/${name}`);
+    await expect(page.locator('main h1')).toBeVisible();
+    const all = page.getByRole('button', { name: 'Show all', exact: true });
+    if (await all.count()) await all.first().click();
+    const result = await new AxeBuilder({ page })
+      .withRules(['heading-order', 'landmark-unique', 'list', 'listitem'])
+      .analyze();
+    found.push(
+      ...result.violations.map((violation) => ({
+        where: name,
+        rule: violation.id,
+        impact: violation.impact,
+        targets: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')),
+      })),
+    );
+  }
+  expect(found).toEqual([]);
+});
+
 test.describe('keyboard only', () => {
   test('the skip link jumps to the lesson, and the first tab stop is the skip link', async ({
     page,

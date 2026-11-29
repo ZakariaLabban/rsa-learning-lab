@@ -59,8 +59,16 @@ export function Fingerprint({ value, label }: { value: string; label: string }) 
   );
 }
 
+// "My key", then "My key 2" and so on
+function freeName(taken: readonly KeyEntry[]) {
+  let name = 'My key';
+  for (let i = 2; taken.some((entry) => entry.name === name); i++) name = `My key ${i}`;
+  return name;
+}
+
 export function MakeMyKey({ id, session }: { id: string; session: Session }) {
   const [name, setName] = useState('');
+  const mine = useKeyring().entries.filter((entry) => entry.source === 'mine');
   return (
     <div className="make-key">
       <div className="fields">
@@ -97,7 +105,9 @@ export function MakeMyKey({ id, session }: { id: string; session: Session }) {
           className="primary big"
           disabled={session.generating}
           onClick={(event) => {
-            if (event.detail < 2) void session.createNamedKey(name.trim() || 'My key');
+            // tabs and line breaks would be refused as a name, after the key was made
+            const typed = name.replace(/\p{Cc}/gu, ' ').trim();
+            if (event.detail < 2) void session.createNamedKey(typed || freeName(mine));
           }}
         >
           Make my key
@@ -282,7 +292,8 @@ export function AddPerson({
   }
   async function once() {
     try {
-      const found = await parseContact(text.trim());
+      const slug = shareSlug(text.trim());
+      const found = slug ? await lookUp(slug) : await parseContact(text.trim());
       setError('');
       onOnce?.({
         label: name.trim() || found.name || 'Pasted key',

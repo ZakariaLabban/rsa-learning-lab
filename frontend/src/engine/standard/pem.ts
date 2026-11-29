@@ -115,7 +115,11 @@ export function parsePem(text: string): PemKey {
   if (label === 'CERTIFICATE')
     throw new Error('This is a certificate, not a key. Paste the RSA public key itself.');
   if (!['PUBLIC KEY', 'RSA PUBLIC KEY', 'PRIVATE KEY', 'RSA PRIVATE KEY'].includes(label))
-    throw new Error(`A “${label}” block is not an RSA key.`);
+    throw new Error(
+      label === 'OPENSSH PRIVATE KEY'
+        ? 'This is a key in the SSH format, which the lab cannot read. Convert a copy first: ssh-keygen -p -m PKCS8 -f yourkey'
+        : `The lab cannot read a “${label}” block. Paste an RSA public or private key.`,
+    );
   try {
     let der = fromBase64(body.replace(/\s+/g, ''), MAX_PEM_CHARS);
     if (label === 'PUBLIC KEY') {

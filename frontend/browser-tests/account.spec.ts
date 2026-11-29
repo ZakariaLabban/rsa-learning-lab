@@ -386,14 +386,14 @@ test('a guest explicitly imports a shared public key and a revoked link stops re
   const { createHash } = await import('node:crypto');
   const fingerprint = createHash('sha256')
     .update('rsa-lab.key.v2\0')
-    .update(Buffer.from([0, 0, 0, 1, 187, 0, 0, 0, 1, 7]))
+    .update(Buffer.from([0, 0, 0, 1, 253, 0, 0, 0, 1, 7]))
     .digest('hex');
   let revoked = false;
   await page.route(`${authOrigin}/rest/v1/rpc/get_shared_key`, (route) => {
     expect(route.request().postDataJSON()).toEqual({ share_slug: slug });
     expect(route.request().headers()['cache-control']).toBe('no-store');
     return route.fulfill({
-      json: revoked ? [] : [{ name: 'Shared teaching key', n: '187', e: '7', fingerprint }],
+      json: revoked ? [] : [{ name: 'Shared teaching key', n: '253', e: '7', fingerprint }],
     });
   });
   await page.goto('/k/' + slug);
@@ -818,4 +818,31 @@ test('saved copies are never left behind or promised when they cannot be used', 
     timeout: 60_000,
   });
   await expect(fourth.getByText('Save to my account', { exact: true })).toHaveCount(0);
+});
+
+test('the Keys page says when keys are not syncing', async ({ page }) => {
+  test.skip(process.env.RSA_MOCK_AUTH !== '1', 'Requires mocked Supabase.');
+  await page.addInitScript(
+    ({ authStorageKey, accountA }) => {
+      localStorage.setItem(
+        authStorageKey,
+        JSON.stringify({
+          access_token: 'test-access-token',
+          refresh_token: 'test-refresh-token',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: accountA, email: 'a@example.test' },
+        }),
+      );
+    },
+    { authStorageKey, accountA },
+  );
+  await page.route(`${authOrigin}/**`, (route) => {
+    if (new URL(route.request().url()).pathname.endsWith('/profiles'))
+      return route.fulfill({ json: [{ sync_enabled: true, data_deleted_at: null }] });
+    return route.fulfill({ status: 500, json: { message: 'unavailable' } });
+  });
+  await page.goto('/lecture/keys');
+  await expect(page.getByText('not fully synced with your account')).toBeVisible();
+  await page.getByRole('link', { name: /See Cloud Sync/ }).click();
+  await expect(page).toHaveURL(/\/account$/);
 });

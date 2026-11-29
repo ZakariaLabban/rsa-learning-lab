@@ -12,7 +12,14 @@ import { bitLength, deriveKey, type PrivateKey, type PublicKey } from '../engine
 import { dataKeyAtRevision, localClearRevision } from '../auth/localDataKey';
 import { fingerprint } from '../engine/encoding';
 import demoKeys from './demo-keys.json';
-import { checkPublicKey, cleanName, KeyFileError, parseKeyFile, privateFromParts } from './files';
+import {
+  checkPublicKey,
+  cleanName,
+  KeyFileError,
+  parseKeyFile,
+  privateFromParts,
+  withoutHidden,
+} from './files';
 
 export type KeySource = 'mine' | 'contact' | 'demo' | 'lecture';
 export type KeyEntry = {
@@ -267,7 +274,7 @@ export class Keyring {
     const count = this.state.entries.filter((entry) => entry.source === 'mine').length;
     const entry: KeyEntry = {
       id: newId(),
-      name: cleanName(name, `My key ${count + 1}`),
+      name: cleanName(withoutHidden(name), `My key ${count + 1}`),
       source: 'mine',
       key: { n: privateKey.n, e: privateKey.e },
       privateKey,
@@ -468,11 +475,21 @@ export class Keyring {
     );
     if (existing)
       throw new KeyFileError(`This key is already saved as the contact "${existing.name}".`);
+    // anyone can sign with a practice key, so it must never stand for a person
+    const practice = this.state.entries.find(
+      (entry) =>
+        (entry.source === 'demo' || entry.source === 'lecture') &&
+        entry.fingerprint === keyFingerprint,
+    );
+    if (practice)
+      throw new KeyFileError(
+        `This is the practice key “${practice.name}”. Its private key is public, so it cannot be saved as a person.`,
+      );
     this.checkRoom();
     const count = this.state.entries.filter((entry) => entry.source === 'contact').length;
     const entry: KeyEntry = {
       id: newId(),
-      name: cleanName(name, `Contact ${count + 1}`),
+      name: cleanName(withoutHidden(name), `Contact ${count + 1}`),
       source: 'contact',
       key: publicKey,
       bits: bitLength(publicKey.n),
@@ -546,7 +563,7 @@ export class Keyring {
 
   rename(id: string, name: string) {
     const entry = this.editable(id);
-    const renamed = { ...entry, name: cleanName(name) };
+    const renamed = { ...entry, name: cleanName(withoutHidden(name)) };
     if (isChecked(entry)) renamed.checkedHere = checkMark(renamed);
     this.replace(renamed);
   }

@@ -132,6 +132,7 @@ export function StepControls({
   const dense = steps.total > 16;
   return (
     <div className="controls steps-bar" role="group" aria-label="Step controls">
+      <h2 className="visually">Steps</h2>
       <button type="button" className="back" onClick={steps.back} disabled={steps.shown <= 1}>
         ← Back
       </button>

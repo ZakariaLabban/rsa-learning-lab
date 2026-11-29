@@ -112,7 +112,7 @@ function Calc({
   const run = power(base, exponent, n);
   return (
     <section className="calc" aria-label={title}>
-      <h3>{title}</h3>
+      <h2 className="calc-title">{title}</h2>
       <p className="formula">
         {labelResult} = {formula} = <Pow base={fmt(base)} exp={fmt(exponent)} /> mod {fmt(n)}
       </p>

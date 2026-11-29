@@ -13,7 +13,7 @@ function SolutionView({ solution }: { solution: Solution }) {
         <div
           className="table-wrap"
           tabIndex={0}
-          role="region"
+          role="group"
           aria-label="Table, scrolls sideways on narrow screens"
         >
           <table className="grid">
@@ -203,6 +203,7 @@ export function PracticePage() {
           ))}
         </ol>
       </nav>
+      <h2 className="visually">Questions</h2>
       <ol className="questions">
         {questions.map((question, index) => (
           <Question

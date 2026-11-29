@@ -12,7 +12,10 @@ import {
 } from '../rsa';
 
 export async function sealRaw(key: PublicKey, data: Uint8Array, mode: BasicMode) {
-  if (mode === 'textbook' && data.length) {
+  // with no blocks there is nothing to tie the result to a key
+  if (mode === 'textbook' && !data.length)
+    throw new RangeError('Type a message first. Textbook RSA cannot send an empty one.');
+  if (mode === 'textbook') {
     // the numbers carry no length, so zero bytes at the start of the last block would vanish
     const size = capabilities(key).width - 1;
     if (data[Math.floor((data.length - 1) / size) * size] === 0)
@@ -44,7 +47,7 @@ export function rawBytes(value: string): Uint8Array {
 // every block starts with a zero byte and the whole result is readable text
 function textbook(key: PrivateKey, data: Uint8Array): Uint8Array | null {
   const { width, textbookText } = capabilities(key);
-  if (!textbookText) return null;
+  if (!textbookText || !data.length) return null;
   const chunks: Uint8Array[] = [];
   for (let at = 0; at < data.length; at += width) {
     const c = os2ip(data.subarray(at, at + width));
@@ -96,6 +99,6 @@ export async function openRaw<K extends PrivateKey>(
       'More than one of your keys gives readable text, and textbook RSA cannot tell which is right. Choose one under “Choose the private key”.',
     );
   throw new Error(
-    'None of your private keys can open this. Check that it was encrypted for one of your keys and copied completely.',
+    'None of your private keys can open this. Check that it was encrypted for one of your keys and copied completely. The lab reads RSA-OAEP with SHA-256, textbook RSA and standard JWE; OpenSSL’s default settings are different.',
   );
 }

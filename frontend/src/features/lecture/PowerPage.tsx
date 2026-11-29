@@ -34,7 +34,7 @@ export function LectureTable({ run, shown }: { run: PowerResult; shown: number }
     <div
       className="table-wrap"
       tabIndex={0}
-      role="region"
+      role="group"
       aria-label="Table, scrolls sideways on narrow screens"
     >
       <table className="grid horizontal" aria-label="Exponentiation table">
@@ -168,7 +168,14 @@ export function PowerPage() {
   const [aText, setA] = useState(start.a),
     [bText, setB] = useState(start.b),
     [nText, setN] = useState(start.n),
-    [error, setError] = useState(''),
+    [error, setError] = useState(() => {
+      try {
+        compute(start.a, start.b, start.n);
+        return '';
+      } catch (cause) {
+        return cause instanceof Error ? cause.message : String(cause);
+      }
+    }),
     [view, setView] = useState<'hand' | 'table'>('hand'),
     [run, setRun] = useState<PowerResult | null>(() => {
       try {
@@ -210,6 +217,7 @@ export function PowerPage() {
             'no numbers yet'
           )
         }
+        startOpen={!run}
         onSubmit={() => calculate()}
         onExample={() => {
           setA('88');

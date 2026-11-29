@@ -222,6 +222,9 @@ export function CloudSyncProvider({
   );
 }
 
+// for pages that guests see too, where there is no sync
+export const useSyncStatus = () => useContext(CloudSyncContext)?.status;
+
 export function useCloudSync() {
   const context = useContext(CloudSyncContext);
   if (!context) throw new Error('useCloudSync must be used inside CloudSyncProvider.');

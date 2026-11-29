@@ -1,6 +1,8 @@
 // the calculations from the lectures (ch04, ch08, ch09).
 // each function returns the rows of the slide table so the UI can show them one by one
 
+import { probablePrime } from '../../engine/math';
+
 export const MAX_DIGITS = 40;
 
 export function parseWhole(text: string, name: string, min = 0n): bigint {
@@ -245,7 +247,8 @@ export function isPrime(n: bigint): boolean {
     }
     return false;
   }
-  return true;
+  // past that limit some composites pass those bases, so random ones are tried as well
+  return n < 3317044064679887385961981n || probablePrime(n);
 }
 
 export type RsaSetup = {

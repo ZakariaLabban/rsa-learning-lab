@@ -1,5 +1,41 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import QRCode from 'qrcode';
+
+const references = JSON.parse(
+  readFileSync(
+    new URL('../src/engine/__vectors__/reference-vectors.json', import.meta.url),
+    'utf8',
+  ),
+);
+
+// somebody else's public key. the built-in practice keys cannot be saved as contacts
+function otherPublicKey() {
+  const n = BigInt(references.keys[1].n);
+  const part = (value: bigint) => {
+    let hex = value.toString(16);
+    if (hex.length % 2) hex = `0${hex}`;
+    const bytes = Buffer.from(hex, 'hex');
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(bytes.length);
+    return Buffer.concat([length, bytes]);
+  };
+  const fingerprint = createHash('sha256')
+    .update('rsa-lab.key.v2\0')
+    .update(part(n))
+    .update(part(65537n))
+    .digest('hex');
+  const text = JSON.stringify({
+    format: 'rsa-lab-public-v2',
+    name: 'Sara',
+    n: String(n),
+    e: '65537',
+    fingerprint,
+  });
+  return { text, fingerprint };
+}
 
 async function fileTab(page: Page) {
   await page.goto('/learn/encrypt');
@@ -89,11 +125,16 @@ test('2048-bit QR fallback imports the same public fingerprint in a second mobil
   await sender.goto('/contacts');
   const image = sender.getByRole('img', { name: 'Public-key QR for Alice' });
   await expect(image).toBeVisible();
-  const publicText = await sender.getByLabel('Public key to share').inputValue();
-  const key = JSON.parse(publicText);
-  expect(key.bits).toBe(2048);
-  expect(Object.keys(key)).not.toEqual(expect.arrayContaining(['d', 'p', 'q']));
-  const png = Buffer.from((await image.getAttribute('src'))!.split(',')[1], 'base64');
+  const shared = JSON.parse(await sender.getByLabel('Public key to share').inputValue());
+  expect(shared.bits).toBe(2048);
+  expect(Object.keys(shared)).not.toEqual(expect.arrayContaining(['d', 'p', 'q']));
+  // a picture made the same way as the app's, for a key the receiver may save
+  const key = otherPublicKey();
+  const png = await QRCode.toBuffer(key.text, {
+    errorCorrectionLevel: 'M',
+    margin: 4,
+    width: 768,
+  });
   await receiver.addInitScript(() =>
     Object.defineProperty(globalThis, 'BarcodeDetector', { value: undefined, configurable: true }),
   );
@@ -101,7 +142,7 @@ test('2048-bit QR fallback imports the same public fingerprint in a second mobil
   await receiver
     .getByLabel('Or upload a QR image')
     .setInputFiles({ name: 'alice.png', mimeType: 'image/png', buffer: png });
-  await expect(receiver.getByLabel('Public key text', { exact: true })).toHaveValue(publicText);
+  await expect(receiver.getByLabel('Public key text', { exact: true })).toHaveValue(key.text);
   await receiver.getByLabel('New contact name (optional)').fill('Sara');
   await receiver.getByRole('button', { name: 'Add pasted contact' }).click();
   const card = receiver.locator('.contact-card');
@@ -179,8 +220,7 @@ test('deleting a selected contact during navigation invalidates the persistent f
   page,
 }) => {
   await page.goto('/contacts');
-  const publicText = await page.getByLabel('Public key to share').inputValue();
-  await page.getByLabel('Public key text', { exact: true }).fill(publicText);
+  await page.getByLabel('Public key text', { exact: true }).fill(otherPublicKey().text);
   await page.getByLabel('New contact name (optional)').fill('Temporary recipient');
   await page.getByRole('button', { name: 'Add pasted contact' }).click();
   await page.getByRole('link', { name: 'Encrypt / Decrypt', exact: true }).click();

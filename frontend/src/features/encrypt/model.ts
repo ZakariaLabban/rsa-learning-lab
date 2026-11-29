@@ -282,7 +282,7 @@ export function describeSignature(result: SignatureResult | undefined): {
     };
   return {
     tone: 'bad',
-    text: `✗ Invalid signature: this was not signed by ${result.name}’s key, or it was changed after signing.`,
+    text: `✗ Invalid signature: this was not signed with the key of ${result.name}, or it was changed after signing.`,
   };
 }
 

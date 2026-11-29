@@ -174,7 +174,7 @@ export type SignatureRun = {
 export function signByHand(setup: RsaSetup, M: bigint, receivedM: bigint = M): SignatureRun {
   for (const [name, value] of [
     ['M', M],
-    ['the received message', receivedM],
+    ['The received message', receivedM],
   ] as const)
     if (value < 0n || value >= setup.n)
       throw new Error(`${name} must satisfy 0 ≤ M < n = ${setup.n}.`);
