@@ -237,7 +237,7 @@ test('Attack 1 factors n and reads the message, including a 40-bit key', async (
   await page.goto('/lecture/factoring');
   await showAll(page);
   await expect(page.locator('.result.bad')).toContainText('The message was 88');
-  await page.getByRole('button', { name: 'Small key (40 bits, 12 digits)' }).click();
+  await page.getByRole('button', { name: 'Small key (40 bits)' }).click();
   await showAll(page);
   await expect(page.locator('.result.bad')).toContainText('The message was 123456');
 });
