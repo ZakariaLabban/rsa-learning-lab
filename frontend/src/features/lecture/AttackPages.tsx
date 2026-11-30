@@ -220,7 +220,7 @@ export function FactoringPage() {
       >
         <Field
           id="fa-n"
-          label="n (public modulus, up to 12 digits)"
+          label="n (public modulus, at most 10¹²)"
           value={fields.n}
           onChange={set('n')}
         />
@@ -230,13 +230,13 @@ export function FactoringPage() {
       <div className="examples" role="group" aria-label="Examples">
         <span>Examples:</span>
         <button type="button" onClick={() => load({ n: '187', e: '7', c: '11' })}>
-          Lecture key (n = 187, 8 bits)
+          Lecture key (8 bits)
         </button>
         <button
           type="button"
           onClick={() => load({ n: String(BIG_N), e: '65537', c: String(BIG_C) })}
         >
-          Small key (40 bits, 12 digits)
+          Small key (40 bits)
         </button>
       </div>
       <p className="note">

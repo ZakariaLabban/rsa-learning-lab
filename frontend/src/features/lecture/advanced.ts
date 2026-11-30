@@ -211,7 +211,7 @@ export function primesUpTo(limit: number): number[] {
 // trial division by primes up to √n (the "sieve using trial division" slide).
 export function trialDivision(n: bigint, shown = 40): FactorRun {
   if (n < 4n) throw new Error('Use n ≥ 4.');
-  if (n > MAX_FACTOR_N) throw new Error('Trial division here is limited to n ≤ 10¹² (13 digits).');
+  if (n > MAX_FACTOR_N) throw new Error('Trial division here is limited to n ≤ 10¹².');
   const limit = Math.floor(Math.sqrt(Number(n))) + 1;
   const rows: FactorRun['rows'] = [];
   let tries = 0;
@@ -248,7 +248,9 @@ export type CrackRun = {
 // everything an attacker does once n is factored: φ(n), d, then M = C^d mod n.
 export function crackKey(n: bigint, e: bigint, C: bigint): CrackRun {
   const factoring = trialDivision(n);
-  if (factoring.factor === null) throw new Error(`${n} has no small factor: it looks prime.`);
+  // every prime up to √n was tried, so this is certain
+  if (factoring.factor === null)
+    throw new Error(`${n} is prime, so it is not p × q. Use the product of two different primes.`);
   const p = factoring.factor,
     q = factoring.other!;
   if (p === q)
@@ -256,7 +258,9 @@ export function crackKey(n: bigint, e: bigint, C: bigint): CrackRun {
       `n = ${p} × ${p} is a perfect square. An RSA modulus uses two different primes.`,
     );
   if (!isPrime(q))
-    throw new Error('n has more than two prime factors, so it is not an RSA modulus.');
+    throw new Error(
+      `${n} = ${p} × ${q}, and ${q} is not prime: n has more than two prime factors. Use the product of two different primes.`,
+    );
   const phi = (p - 1n) * (q - 1n);
   if (e <= 1n || e >= phi || gcdOf(e, phi) !== 1n)
     throw new Error(`e must satisfy 1 < e < φ(n) = ${phi} and gcd(e, φ(n)) = 1.`);
