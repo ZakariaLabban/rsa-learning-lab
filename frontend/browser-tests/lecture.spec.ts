@@ -346,6 +346,25 @@ test('Messages: a long OAEP message is split into blocks and opened again', asyn
   await expect(page.locator('.recovered')).toHaveCount(0);
 });
 
+test('Messages: a long textbook message is cut into blocks and opened again', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel(/Textbook RSA/).check();
+  const long = 'Textbook RSA, block by block. '.repeat(170); // 5,100 bytes = 20 blocks of 255
+  await page.getByLabel('Message to encrypt').fill(long);
+  await expect(page.getByText('5,100 of 100,000 bytes · 20 blocks')).toBeVisible();
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const ciphertext = await page.locator('#envelope-out').inputValue();
+  expect(Buffer.from(ciphertext, 'base64')).toHaveLength(20 * 256);
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.locator('.recovered')).toHaveText(long);
+  // past the text box limit: explained, and cannot be sent
+  await page.getByRole('tab', { name: 'Send' }).click();
+  await page.getByLabel('Message to encrypt').fill('x'.repeat(100_001));
+  await expect(page.getByRole('alert')).toContainText('at most 100000 bytes');
+  await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeDisabled();
+});
+
 test('Messages: a message too long for OAEP blocks is explained and cannot be sent', async ({
   page,
 }) => {

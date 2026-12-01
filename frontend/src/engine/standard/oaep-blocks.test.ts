@@ -301,3 +301,54 @@ describe('keys and other formats', () => {
     await expect(openRaw(tooMany, [k2048])).rejects.toThrow('None of your private keys');
   });
 });
+
+describe('long textbook messages', () => {
+  const RAW = { padding: constants.RSA_NO_PADDING };
+  const text = (length: number) =>
+    utf8.encode(
+      'Textbook RSA, block by block. '.repeat(Math.ceil(length / 30) + 1).slice(0, length),
+    );
+  it.each([
+    [k2048, 100_000, 393],
+    [k1024, 100_000, 788],
+  ])(
+    'a 100,000-byte message round-trips, cut into blocks one byte smaller than n',
+    async (key, length, count) => {
+      const message = text(length);
+      const sealed = await sealRaw(key, message, 'textbook');
+      const blocks = split(key, sealed);
+      expect(blocks).toHaveLength(count);
+      const opened = await openRaw(sealed, [key]);
+      expect(opened.mode).toBe('textbook');
+      expect(opened.data).toEqual(message);
+      // each block is plain C = M^e mod n: OpenSSL with no padding gets the piece back
+      const chunk = capabilities(key).width - 1;
+      for (const i of [0, Math.floor(count / 2), count - 1]) {
+        const plain = new Uint8Array(
+          privateDecrypt({ key: nodePrivate(key), ...RAW }, Buffer.from(blocks[i])),
+        );
+        const piece = message.subarray(i * chunk, (i + 1) * chunk);
+        expect(plain.subarray(plain.length - piece.length)).toEqual(piece);
+        expect(plain.subarray(0, plain.length - piece.length).every((b) => b === 0)).toBe(true);
+      }
+    },
+    30_000,
+  );
+  it('keeps multi-byte letters whole across block edges', async () => {
+    const message = utf8.encode('مرحبا ✓ é 🙂 '.repeat(2000)); // letters of 1 to 4 bytes
+    const opened = await openRaw(await sealRaw(k2048, message, 'textbook'), [k2048]);
+    expect(new TextDecoder().decode(opened.data)).toBe(new TextDecoder().decode(message));
+  }, 30_000);
+  it('stays textbook: the same pieces give the same blocks (no randomness)', async () => {
+    const message = new Uint8Array(255 * 3).fill(65);
+    const blocks = split(k2048, await sealRaw(k2048, message, 'textbook'));
+    expect(new Set(blocks.map((b) => toBase64(b))).size).toBe(1);
+    expect(await sealRaw(k2048, message, 'textbook')).toBe(join(blocks));
+  });
+  it('the wrong key cannot open a long textbook message', async () => {
+    const sealed = await sealRaw(k2048, text(5000), 'textbook');
+    await expect(openRaw(sealed, [k1024, ...(other2048 ? [other2048] : [])])).rejects.toThrow(
+      'None of your private keys',
+    );
+  });
+});

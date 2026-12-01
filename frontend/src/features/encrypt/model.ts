@@ -8,6 +8,7 @@ import { toHex, utf8 } from '../../engine/encoding';
 import {
   capabilities,
   MAX_OAEP_BLOCKS,
+  MAX_TEXTBOOK_BLOCKS,
   openEnvelope,
   sealBasic,
   sealHybrid,
@@ -103,13 +104,14 @@ export function recipientLimits(recipient: Recipient) {
 
 /**
  * Byte count / limit line for the text box, and a problem message when it does not fit.
- * `oaepBlocks`: the page splits long OAEP messages into blocks (the messages page does).
+ * `longMessages` (the messages page): OAEP is split into blocks, and textbook text may be as
+ * long as the text box allows (100,000 bytes), as long as it fits MAX_TEXTBOOK_BLOCKS blocks.
  */
 export function textCapacity(
   recipient: Recipient,
   mode: PaddingMode,
   text: string,
-  { oaepBlocks = false }: { oaepBlocks?: boolean } = {},
+  { longMessages = false }: { longMessages?: boolean } = {},
 ) {
   const { caps } = recipientLimits(recipient);
   const length = utf8.encode(text).length;
@@ -124,7 +126,7 @@ export function textCapacity(
           ? `This page encrypts at most ${HYBRID_TEXT_LIMIT} bytes of text; yours is ${length}. Use file encryption for bigger data.`
           : undefined,
     };
-  if (mode === 'oaep' && oaepBlocks) {
+  if (mode === 'oaep' && longMessages) {
     const chunk = caps.oaepMaxBytes,
       max = chunk * MAX_OAEP_BLOCKS;
     const blocks = Math.max(1, Math.ceil(length / Math.max(1, chunk)));
@@ -154,14 +156,17 @@ export function textCapacity(
   }
   const chunk = Math.max(1, caps.textbookBlockBytes);
   const blocks = Math.max(1, Math.ceil(length / chunk));
+  const max = longMessages ? Math.min(HYBRID_TEXT_LIMIT, MAX_TEXTBOOK_BLOCKS * chunk) : TEXT_LIMIT;
   return {
     length,
     blocks,
-    max: TEXT_LIMIT,
-    summary: `${length} / ${TEXT_LIMIT} bytes · ${blocks} block${blocks === 1 ? '' : 's'} of up to ${chunk} byte${chunk === 1 ? '' : 's'}`,
+    max,
+    summary: `${length} / ${max} bytes · ${blocks} block${blocks === 1 ? '' : 's'} of up to ${chunk} byte${chunk === 1 ? '' : 's'}`,
     problem:
-      length > TEXT_LIMIT
-        ? `This lab encrypts at most ${TEXT_LIMIT} bytes of text at once; yours is ${length} bytes.`
+      length > max
+        ? longMessages
+          ? `Textbook RSA here encrypts at most ${max} bytes with this key${max < HYBRID_TEXT_LIMIT ? ` (${MAX_TEXTBOOK_BLOCKS} blocks of ${chunk} byte${chunk === 1 ? '' : 's'})` : ''}; yours is ${length}. Use the hybrid method, or a file, for longer messages.`
+          : `This lab encrypts at most ${TEXT_LIMIT} bytes of text at once; yours is ${length} bytes.`
         : undefined,
   };
 }

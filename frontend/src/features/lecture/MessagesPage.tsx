@@ -211,7 +211,7 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
   const effective: PaddingMode = kind === 'file' || signer ? 'hybrid' : method;
   const capacity =
     recipient && kind === 'text'
-      ? textCapacity(recipient, effective, text, { oaepBlocks: true })
+      ? textCapacity(recipient, effective, text, { longMessages: true })
       : null;
   const inputs = [
     selected,
