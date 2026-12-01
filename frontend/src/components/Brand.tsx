@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
 
 // the RSA Lab mark: a key whose bow is two linked rings, the primes p and q that
-// make every RSA key. colours come from the page, so it flips in the dark theme
+// make every RSA key. it is drawn in the text colour, so it follows the theme
 export function BrandMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect className="tile" width="32" height="32" rx="3" />
-      <circle className="key" cx="8.9" cy="16" r="4.1" />
-      <circle className="key" cx="13.5" cy="16" r="4.1" />
-      <path className="key" d="M17.6 16H27.2M22.9 16v3.9M27.2 16v3.1" />
+    <svg className="lab-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <circle cx="8.4" cy="16" r="4.8" />
+      <circle cx="14.6" cy="16" r="4.8" />
+      <path d="M19.4 16h9.4M24.3 16v4.2M28.8 16v3.4" />
     </svg>
   );
 }

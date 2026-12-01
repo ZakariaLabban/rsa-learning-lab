@@ -2500,20 +2500,10 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.lecture .brand-mark {
+.lecture .lab-mark {
   flex: none;
   width: 2rem;
   height: 2rem;
-}
-.lecture .brand-mark .tile {
-  fill: var(--ink);
-}
-.lecture .brand-mark .key {
-  fill: none;
-  stroke: var(--paper);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .lecture .bar .brand:hover .brand-name {
   text-decoration: underline;
@@ -2677,4 +2667,124 @@
 .lecture .keep-warning b {
   color: var(--red);
   font-weight: 700;
+}
+
+/* ---- quieter states ----
+   the strong yellow now means one thing only: the step you are on, in a table or a list of
+   steps. menus, hovers and chosen options use a neutral or navy tint instead */
+.lecture {
+  --hover: rgb(14 19 25 / 6%);
+  --select: #e4eaf4;
+  --primary-hover: #17325f;
+  --line-on: #fff3b0;
+}
+:root[data-theme='dark'] .lecture {
+  --hover: rgb(223 227 234 / 8%);
+  --select: #1d2739;
+  --primary-hover: #3a4b75;
+  --line-on: #34311a;
+}
+
+/* running head: a light rule, the mark and name, quiet controls */
+.lecture header.bar {
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--hair);
+}
+.lecture .bar .brand {
+  gap: 0.55rem;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+.lecture .lab-mark {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.lecture .lab-mark circle,
+.lecture .lab-mark path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lecture .bar .tagline {
+  font-size: 0.88rem;
+}
+.lecture .bar .rail-toggle:hover,
+.lecture .bar .theme:hover,
+.lecture .bar .account-link:hover,
+.lecture .bar .lesson-guide-trigger:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.lecture .bar .account-link:hover .account-link-email {
+  color: var(--ink-2);
+}
+
+/* side menu: the page you are on is tinted and bold, hover is a light wash */
+.lecture .course-map a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.lecture .course-map a[aria-current='page'] {
+  background: var(--select);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+/* links underline, buttons take a light wash, the main button deepens */
+.lecture a:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.18em;
+}
+.lecture button:hover:not(:disabled):not([aria-disabled='true']),
+.lecture a.button:hover {
+  background: var(--hover);
+  color: var(--ink);
+  text-decoration: none;
+}
+.lecture button.primary:hover:not(:disabled):not([aria-disabled='true']),
+.lecture a.button.primary:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+  color: var(--on-fill);
+}
+.lecture .lesson-nav a:hover {
+  background: var(--hover);
+  color: var(--ink);
+  text-decoration: none;
+}
+.lecture .lesson-nav a.next:hover {
+  background: var(--primary-hover);
+  color: var(--on-fill);
+}
+.lecture .bar .brand:hover,
+.lecture .course-map a:hover {
+  text-decoration: none;
+}
+
+/* the lines of the algorithm being run: a soft wash, the marker still points at them */
+.lecture .procedure li.on {
+  background: var(--line-on);
+  color: var(--ink);
+}
+.lecture .procedure li.on .n {
+  color: var(--ink);
+}
+.lecture .procedure li.on .mark {
+  background: var(--ink);
+}
+
+/* a chosen option: navy outline and tint, like the page you are on */
+.lecture button.pick[aria-pressed='true'],
+.lecture .question-picker button[aria-current='true'],
+.lecture .method-picks .method.picked,
+.lecture .badge.on {
+  border-color: var(--navy);
+  background: var(--select);
+  color: var(--ink);
 }
