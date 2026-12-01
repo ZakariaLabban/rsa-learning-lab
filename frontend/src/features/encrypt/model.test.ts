@@ -3,6 +3,7 @@ import references from '../../engine/__vectors__/reference-vectors.json';
 import { deriveKey } from '../../engine/math';
 import { fromBase64, packEnvelope, parseEnvelope, toBase64 } from '../../engine/encoding';
 import { Keyring, recipientFromEntry, type KeyEntry } from '../../keyring';
+import { MAX_OAEP_BLOCKS, MAX_TEXTBOOK_BLOCKS } from '../../engine/rsa';
 import {
   decryptOwnRun,
   decryptReceived,
@@ -195,5 +196,81 @@ describe('hybrid and "Also sign as me" (#44)', () => {
     expect(recipientLimits(recipientFromEntry(lecture)).hybridProblem).toContain('teaching key');
     expect(signingEntries(kr.getState().entries).map((e) => e.name)).toEqual(['Alice', 'Bob']);
     expect(knownSenders(kr.getState().entries)[0]).toMatchObject({ name: 'Alice' });
+  });
+});
+
+describe('OAEP in blocks on the messages page', () => {
+  it('counts 190-byte blocks with a 2048-bit key and stops at the block limit', async () => {
+    const { alice } = await setup();
+    const to = recipientFromEntry(alice);
+    const blocks = { longMessages: true };
+    const chunk = recipientLimits(to).caps.oaepMaxBytes;
+    expect([alice.bits, chunk]).toEqual([2048, 190]);
+    const max = chunk * MAX_OAEP_BLOCKS;
+    for (const [length, count] of [
+      [0, 1],
+      [chunk, 1],
+      [chunk + 1, 2],
+      [max, MAX_OAEP_BLOCKS],
+    ]) {
+      const c = textCapacity(to, 'oaep', 'x'.repeat(length), blocks);
+      expect(c).toMatchObject({ length, blocks: count, max, problem: undefined });
+      expect(c.summary).toContain(
+        `${count} block${count === 1 ? '' : 's'} of up to ${chunk} bytes`,
+      );
+    }
+    const over = textCapacity(to, 'oaep', 'x'.repeat(max + 1), blocks);
+    expect(over.problem).toContain(`at most ${max} bytes`);
+    expect(over.problem).toContain('hybrid');
+    // bytes, not characters: é is two bytes
+    expect(textCapacity(to, 'oaep', 'é'.repeat(chunk), blocks)).toMatchObject({ blocks: 2 });
+  });
+  it('leaves single-block OAEP unchanged where blocks are not offered', async () => {
+    const { alice } = await setup();
+    const to = recipientFromEntry(alice);
+    const chunk = recipientLimits(to).caps.oaepMaxBytes;
+    expect(textCapacity(to, 'oaep', 'x'.repeat(chunk))).toMatchObject({
+      max: chunk,
+      problem: undefined,
+    });
+    expect(textCapacity(to, 'oaep', 'x'.repeat(chunk + 1)).problem).toContain(
+      `at most ${chunk} bytes`,
+    );
+    await expect(encrypt(to, 'text', 'oaep', 'x'.repeat(chunk + 1))).rejects.toThrow();
+  });
+});
+
+describe('long textbook messages on the messages page', () => {
+  const long = { longMessages: true };
+  it('allows the whole text box with a 2048-bit key: 100,000 bytes in 393 blocks', async () => {
+    const { alice } = await setup();
+    const to = recipientFromEntry(alice);
+    const at = textCapacity(to, 'textbook', 'x'.repeat(HYBRID_TEXT_LIMIT), long);
+    expect(at).toMatchObject({ length: 100_000, max: 100_000, blocks: 393, problem: undefined });
+    expect(at.summary).toBe('100000 / 100000 bytes · 393 blocks of up to 255 bytes');
+    const over = textCapacity(to, 'textbook', 'x'.repeat(HYBRID_TEXT_LIMIT + 1), long);
+    expect(over.problem).toContain('at most 100000 bytes');
+    expect(over.problem).toContain('hybrid');
+    expect(over.problem).not.toContain('blocks of');
+  });
+  it('a tiny teaching key stops at the block limit, one byte per block', async () => {
+    const kr = new Keyring(null);
+    const toy = recipientFromEntry(await kr.addMine(deriveKey(61n, 53n, 17n), 'Toy'));
+    const ok = textCapacity(toy, 'textbook', 'x'.repeat(MAX_TEXTBOOK_BLOCKS), long);
+    expect(ok).toMatchObject({
+      max: MAX_TEXTBOOK_BLOCKS,
+      blocks: MAX_TEXTBOOK_BLOCKS,
+      problem: undefined,
+    });
+    const over = textCapacity(toy, 'textbook', 'x'.repeat(MAX_TEXTBOOK_BLOCKS + 1), long);
+    expect(over.problem).toContain(`(${MAX_TEXTBOOK_BLOCKS} blocks of 1 byte)`);
+  });
+  it('other pages keep the 1,000-byte textbook limit', async () => {
+    const { alice } = await setup();
+    const to = recipientFromEntry(alice);
+    expect(textCapacity(to, 'textbook', 'x'.repeat(TEXT_LIMIT)).problem).toBeUndefined();
+    expect(textCapacity(to, 'textbook', 'x'.repeat(TEXT_LIMIT + 1)).problem).toContain(
+      `at most ${TEXT_LIMIT} bytes`,
+    );
   });
 });

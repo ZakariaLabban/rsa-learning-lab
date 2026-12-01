@@ -3,10 +3,14 @@
 import { decryptCrt, i2osp, os2ip, type PrivateKey, type PublicKey } from '../math';
 import { concat, equalBytes, fromBase64, fromHex, toBase64 } from '../encoding';
 import {
+  BLOCKS_CHANGED,
   capabilities,
+  MAX_OAEP_BLOCKS,
   MAX_TEXTBOOK_BLOCKS,
-  oaepDecrypt,
-  oaepEncrypt,
+  oaepBlockLabel,
+  oaepDecryptBlocks,
+  oaepDecryptTrace,
+  oaepEncryptBlocks,
   textbookEncryptBytes,
   type BasicMode,
 } from '../rsa';
@@ -23,7 +27,11 @@ export async function sealRaw(key: PublicKey, data: Uint8Array, mode: BasicMode)
         'Textbook RSA would lose a zero byte in this message. Use the hybrid or OAEP method.',
       );
   }
-  const blocks = mode === 'oaep' ? [await oaepEncrypt(key, data)] : textbookEncryptBytes(key, data);
+  // OAEP: one block when the message fits, otherwise one padded block per piece
+  const blocks =
+    mode === 'oaep'
+      ? (await oaepEncryptBlocks(key, data)).ciphertexts
+      : textbookEncryptBytes(key, data);
   return toBase64(concat(...blocks));
 }
 
@@ -77,13 +85,25 @@ export async function openRaw<K extends PrivateKey>(
 ): Promise<{ data: Uint8Array; mode: BasicMode; key: K }> {
   const data = rawBytes(value);
   const fitting = keys.filter((key) => data.length % capabilities(key).width === 0);
-  // padding can be checked, so every key gets an OAEP try before textbook is considered
+  // padding can be checked, so every key gets an OAEP try before textbook is considered.
+  // the first block shows whether the key is right; after that, a failing block means the
+  // message was changed, and nothing is returned
   for (const key of fitting) {
-    if (!capabilities(key).oaep || data.length !== capabilities(key).width) continue;
+    const { oaep, width } = capabilities(key);
+    const count = data.length / width;
+    if (!oaep || count > MAX_OAEP_BLOCKS) continue;
+    const blocks = Array.from({ length: count }, (_, i) =>
+      data.subarray(i * width, (i + 1) * width),
+    );
     try {
-      return { data: await oaepDecrypt(key, data), mode: 'oaep', key };
+      await oaepDecryptTrace(key, blocks[0], oaepBlockLabel(0, count));
     } catch {
-      // not this key, or not OAEP
+      continue; // not this key, or not OAEP
+    }
+    try {
+      return { data: (await oaepDecryptBlocks(key, blocks)).message, mode: 'oaep', key };
+    } catch (cause) {
+      throw new Error(BLOCKS_CHANGED, { cause });
     }
   }
   const answers: { data: Uint8Array; mode: BasicMode; key: K }[] = [];

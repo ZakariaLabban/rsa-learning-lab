@@ -320,11 +320,58 @@ test('Messages: encrypt for Alice and decrypt it, with and without a signature',
   await expect(page.locator('.sigline')).toContainText('does not show who sent this');
 });
 
-test('Messages: a message too long for OAEP is explained and cannot be sent', async ({ page }) => {
+test('Messages: a long OAEP message is split into blocks and opened again', async ({ page }) => {
   await page.goto('/lecture/messages');
   await page.getByLabel(/RSA with OAEP padding/).check();
-  await page.getByLabel('Message to encrypt').fill('x'.repeat(400));
-  await expect(page.getByRole('alert')).toContainText('fits at most');
+  const long = 'Block by block. '.repeat(25); // 400 bytes: 190 + 190 + 20
+  await page.getByLabel('Message to encrypt').fill(long);
+  await expect(page.getByText('400 of 48,640 bytes · 3 blocks')).toBeVisible();
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const ciphertext = await page.locator('#envelope-out').inputValue();
+  expect(Buffer.from(ciphertext, 'base64')).toHaveLength(3 * 256);
+  await page.getByText('What just happened?').click();
+  await expect(page.getByText(/cut into 3 blocks of up to 190 bytes/)).toBeVisible();
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.locator('.recovered')).toHaveText(long);
+  // two blocks swapped: refused, nothing shown
+  const blocks = [0, 1, 2].map((i) =>
+    Buffer.from(ciphertext, 'base64').subarray(i * 256, (i + 1) * 256),
+  );
+  await page
+    .getByLabel('Message you received')
+    .fill(Buffer.concat([blocks[0], blocks[2], blocks[1]]).toString('base64'));
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.getByText('changed, removed or moved')).toBeVisible();
+  await expect(page.locator('.recovered')).toHaveCount(0);
+});
+
+test('Messages: a long textbook message is cut into blocks and opened again', async ({ page }) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel(/Textbook RSA/).check();
+  const long = 'Textbook RSA, block by block. '.repeat(170); // 5,100 bytes = 20 blocks of 255
+  await page.getByLabel('Message to encrypt').fill(long);
+  await expect(page.getByText('5,100 of 100,000 bytes · 20 blocks')).toBeVisible();
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const ciphertext = await page.locator('#envelope-out').inputValue();
+  expect(Buffer.from(ciphertext, 'base64')).toHaveLength(20 * 256);
+  await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+  await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
+  await expect(page.locator('.recovered')).toHaveText(long);
+  // past the text box limit: explained, and cannot be sent
+  await page.getByRole('tab', { name: 'Send' }).click();
+  await page.getByLabel('Message to encrypt').fill('x'.repeat(100_001));
+  await expect(page.getByRole('alert')).toContainText('at most 100000 bytes');
+  await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeDisabled();
+});
+
+test('Messages: a message too long for OAEP blocks is explained and cannot be sent', async ({
+  page,
+}) => {
+  await page.goto('/lecture/messages');
+  await page.getByLabel(/RSA with OAEP padding/).check();
+  await page.getByLabel('Message to encrypt').fill('x'.repeat(48_641));
+  await expect(page.getByRole('alert')).toContainText('fits at most 48640 bytes');
   await expect(page.getByRole('button', { name: 'Encrypt message' })).toBeDisabled();
 });
 
@@ -696,6 +743,34 @@ test('what the app encrypts opens with a private key outside the app', async ({ 
     Buffer.from(ciphertext, 'base64'),
   );
   expect(opened.toString()).toBe('readable elsewhere');
+});
+
+// a long OAEP message: each block opens outside the app with its label
+test('OAEP blocks open outside the app, one block at a time', async ({ page }) => {
+  const long = 'Each block is ordinary RSA-OAEP. '.repeat(10); // 330 bytes: 2 blocks
+  await page.goto('/lecture/messages');
+  await page.getByLabel('Message to encrypt').fill(long);
+  await page.getByLabel(/RSA with OAEP padding/).check();
+  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  const bytes = Buffer.from(await page.locator('#envelope-out').inputValue(), 'base64');
+  expect(bytes).toHaveLength(512);
+  await page.goto('/lecture/keys');
+  await page.getByText('Practice keys (not secret)').click();
+  const alice = page.locator('li.keycard', { hasText: 'Alice' });
+  await alice.getByText('Private key (secret)').click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    alice.getByRole('button', { name: 'Download private key' }).click(),
+  ]);
+  const key = createPrivateKey(readFileSync(await download.path()));
+  const [first, second] = [bytes.subarray(0, 256), bytes.subarray(256)];
+  const open = (block: Buffer, oaepLabel: Buffer) =>
+    privateDecrypt(
+      { key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256', oaepLabel },
+      block,
+    ).toString();
+  const place = (i: number) => Buffer.from(`RSAcademy OAEP block ${i} of 2`);
+  expect(open(first, place(1)) + open(second, Buffer.concat([place(2), first]))).toBe(long);
 });
 
 test('a ciphertext from another tool is decrypted with an imported key', async ({ page }) => {
