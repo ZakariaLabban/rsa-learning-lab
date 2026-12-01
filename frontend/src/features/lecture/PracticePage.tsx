@@ -4,6 +4,9 @@ import { useSearchParams } from 'react-router-dom';
 import { CrtCards } from './CrtPage';
 import { EeaTable } from './EuclidPages';
 import { practiceSet, type Level, type PracticeQuestion, type Solution } from './practice';
+import { readPractice, writePractice } from './practiceSaved';
+import { useAuth } from '../../auth/AuthProvider';
+import { localClearRevision } from '../../auth/localDataKey';
 import { Collapse, fmt, HandMethod, Idea, SlideRef, LessonHeader } from './parts';
 
 function SolutionView({ solution }: { solution: Solution }) {
@@ -135,18 +138,31 @@ function Question({
 export function PracticePage() {
   const [params] = useSearchParams();
   const focusKind = params.get('q');
-  const [level, setLevel] = useState<Level>('lecture');
-  const [seed, setSeed] = useState(1);
-  const [results, setResults] = useState<Record<string, boolean>>({});
+  const { accountId } = useAuth();
+  // what was saved last time in this profile, read once
+  const [saved] = useState(() => readPractice(accountId));
+  const [level, setLevel] = useState<Level>(saved?.level ?? 'lecture');
+  const [seed, setSeed] = useState(saved?.seed ?? 1);
+  const [results, setResults] = useState<Record<string, boolean>>(saved?.results ?? {});
   const questions = useMemo(() => practiceSet(seed, level), [seed, level]);
   const correct = questions.filter((q) => results[q.id]).length;
-  // a link from a lesson opens that topic's question
-  const [current, setCurrent] = useState(() =>
-    Math.max(
-      0,
-      questions.findIndex((q) => q.kind === focusKind),
-    ),
-  );
+  // a link from a lesson opens that topic's question, otherwise the one you were on
+  const [current, setCurrent] = useState(() => {
+    const linked = questions.findIndex((q) => q.kind === focusKind);
+    if (linked >= 0) return linked;
+    return Math.min(saved?.current ?? 0, questions.length - 1);
+  });
+  const [revision] = useState(() => localClearRevision(accountId));
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    // nothing is written just for opening the page, or after another tab cleared the data
+    if (!touched || localClearRevision(accountId) !== revision) return;
+    // only the answers of the questions on screen are kept
+    const kept = Object.fromEntries(
+      questions.filter((q) => q.id in results).map((q) => [q.id, results[q.id]]),
+    );
+    writePractice(accountId, { level, seed, results: kept, current });
+  }, [accountId, level, seed, results, current, questions, touched, revision]);
   return (
     <LessonArticle>
       <LessonHeader title="Practice with the lecture’s numbers" />
@@ -161,7 +177,10 @@ export function PracticePage() {
           <select
             id="level"
             value={level}
-            onChange={(event) => setLevel(event.target.value as Level)}
+            onChange={(event) => {
+              setTouched(true);
+              setLevel(event.target.value as Level);
+            }}
           >
             <option value="lecture">The lecture’s examples (17, 11, 7 …)</option>
             <option value="random">Random numbers: easy</option>
@@ -171,9 +190,10 @@ export function PracticePage() {
         {level !== 'lecture' && (
           <button
             type="button"
-            onClick={() =>
-              setSeed((value) => (value + 1 + Math.floor(Math.random() * 1000)) % 4294967295)
-            }
+            onClick={() => {
+              setTouched(true);
+              setSeed((value) => (value + 1 + Math.floor(Math.random() * 1000)) % 4294967295);
+            }}
           >
             New quiz
           </button>
@@ -190,7 +210,10 @@ export function PracticePage() {
                 type="button"
                 aria-current={index === current}
                 aria-label={`${index + 1} ${question.title}${results[question.id] ? ', correct' : ''}`}
-                onClick={() => setCurrent(index)}
+                onClick={() => {
+                  setTouched(true);
+                  setCurrent(index);
+                }}
               >
                 <span className="n">{index + 1}</span> {question.title}
                 {results[question.id] && (
@@ -212,7 +235,10 @@ export function PracticePage() {
             index={index}
             focus={question.kind === focusKind}
             hidden={index !== current}
-            onResult={(id, right) => setResults((old) => ({ ...old, [id]: right }))}
+            onResult={(id, right) => {
+              setTouched(true);
+              setResults((old) => ({ ...old, [id]: right }));
+            }}
           />
         ))}
       </ol>
@@ -220,14 +246,20 @@ export function PracticePage() {
         <button
           type="button"
           disabled={current === 0}
-          onClick={() => setCurrent((index) => index - 1)}
+          onClick={() => {
+            setTouched(true);
+            setCurrent((index) => index - 1);
+          }}
         >
           ← Previous question
         </button>
         <button
           type="button"
           disabled={current >= questions.length - 1}
-          onClick={() => setCurrent((index) => index + 1)}
+          onClick={() => {
+            setTouched(true);
+            setCurrent((index) => index + 1);
+          }}
         >
           Next question →
         </button>

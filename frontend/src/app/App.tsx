@@ -9,6 +9,7 @@ import {
 } from '../auth/localDataKey';
 import { browserStorage, Keyring, keyring, KeyringContext, STORAGE_KEY } from '../keyring';
 import { progressKey } from '../features/lessons/practiceProgress';
+import { savedPracticeKey } from '../features/lecture/practiceSaved';
 import { CloudSyncProvider } from '../auth/CloudSyncProvider';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LabThemeProvider } from './LabTheme';
@@ -86,7 +87,11 @@ function Profile({ accountId }: { accountId: string | null }) {
   useEffect(() => {
     try {
       if (localClearRevision(accountId) !== null) {
-        purgeObsoleteLocalData(window.localStorage, accountId, [STORAGE_KEY, progressKey]);
+        purgeObsoleteLocalData(window.localStorage, accountId, [
+          STORAGE_KEY,
+          progressKey,
+          savedPracticeKey,
+        ]);
       }
     } catch {
       // Explicit clearing reports storage failures. The startup sweep is best effort.

@@ -527,17 +527,35 @@ body {
   max-width: 560px;
   margin: 0 auto;
   padding: 12px 16px;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #0004;
-  font-size: 14px;
-  line-height: 1.6;
+  background: #ffffff;
+  color: #0e1319;
+  border: 2px solid #0e1319;
+  border-radius: 2px;
+  font-family: 'Atkinson Next', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+:root[data-theme='dark'] .offline-status {
+  background: #171c24;
+  color: #dfe3ea;
+  border-color: #6c768a;
+}
+:root[data-theme='dark'] .offline-status button:hover {
+  background: #d9bb42;
+  color: #10141a;
 }
 .offline-status button {
-  color: var(--aqua);
-  font-weight: 600;
-  text-decoration: underline;
-  padding: 0;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.offline-status button:hover {
+  background: #ffe86b;
+  color: #0e1319;
 }

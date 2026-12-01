@@ -1,3 +1,4 @@
+import { Brand } from '../../components/Brand';
 import { AccountLink } from '../../auth/AccountLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
@@ -224,9 +225,7 @@ export function LectureShell() {
           <PanelLeft size={16} aria-hidden="true" />
           <span>{railOpen ? 'Hide contents' : 'Show contents'}</span>
         </button>
-        <Link to="/" className="brand">
-          RSA Lab
-        </Link>
+        <Brand />
         <span className="tagline">Learn RSA step by step</span>
         <span className="guide-slot" ref={setGuideSlot} />
         <AccountLink />

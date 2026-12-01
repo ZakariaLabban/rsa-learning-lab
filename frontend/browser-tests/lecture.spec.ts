@@ -322,7 +322,6 @@ test('Messages: encrypt for Alice and decrypt it, with and without a signature',
 
 test('Messages: a message too long for OAEP is explained and cannot be sent', async ({ page }) => {
   await page.goto('/lecture/messages');
-  await page.getByText(/^Encryption method:/).click();
   await page.getByLabel(/RSA with OAEP padding/).check();
   await page.getByLabel('Message to encrypt').fill('x'.repeat(400));
   await expect(page.getByRole('alert')).toContainText('fits at most');
@@ -679,7 +678,6 @@ test('long numbers and the QR scanner fit a narrow phone', async ({ page }) => {
 test('what the app encrypts opens with a private key outside the app', async ({ page }) => {
   await page.goto('/lecture/messages');
   await page.getByLabel('Message to encrypt').fill('readable elsewhere');
-  await page.getByText(/^Encryption method:/).click();
   await page.getByLabel(/RSA with OAEP padding/).check();
   await page.getByRole('button', { name: 'Encrypt message' }).click();
   const ciphertext = await page.locator('#envelope-out').inputValue();
@@ -760,7 +758,7 @@ test('receiving starts by making your key, then signs with it', async ({ page })
   await page.getByLabel('A name for your key').fill('Nour');
   await page.getByRole('button', { name: 'Make my key' }).click();
   await expect(page.getByText('Your key “Nour” is ready.')).toBeVisible({ timeout: 60000 });
-  await expect(page.getByText(/lasts only until you reload/)).toBeVisible();
+  await expect(page.getByText(/lost when you reload/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy my public key' })).toBeVisible();
   // the new key is never picked as the receiver, but it does the signing
   await page.getByRole('tab', { name: 'Send' }).click();

@@ -307,10 +307,10 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
             )}
           </select>
           {chosenEntry && isPractice(chosenEntry) && (
-            <small>
-              For practice only: this key is built into the app, so anyone can open what you lock
-              with it.
-            </small>
+            <p className="practice-warning">
+              <b>For practice only:</b> this key is built into the app and its private key is
+              public, so anyone can open what you lock with it. Use your own key for real messages.
+            </p>
           )}
           {chosenEntry?.source === 'mine' && !chosenEntry.privateKey && (
             <small>
@@ -439,28 +439,27 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
             Files always use the hybrid method: AES for the data, RSA for the AES key.
           </p>
         ) : (
-          <Collapse
-            title={`Encryption method: ${METHODS.find((item) => item.id === effective)!.label}`}
-          >
-            <fieldset className="methods">
-              <legend>Method</legend>
+          <fieldset className="methods">
+            <legend>Encryption method</legend>
+            <div className="method-picks">
               {METHODS.map((item) => (
-                <label key={item.id} className="method">
+                <label key={item.id} className={`method${effective === item.id ? ' picked' : ''}`}>
                   <input
                     type="radio"
                     name="method"
                     checked={effective === item.id}
                     disabled={Boolean(signer) && item.id !== 'hybrid'}
                     onChange={() => setMethod(item.id)}
-                  />{' '}
-                  <span>
-                    <b>{item.label}</b>
-                    <small>{withPowers(item.text)}</small>
-                  </span>
+                    aria-describedby="method-note"
+                  />
+                  <b>{item.label}</b>
                 </label>
               ))}
-            </fieldset>
-          </Collapse>
+            </div>
+            <p className="method-note" id="method-note" aria-live="polite">
+              {withPowers(METHODS.find((item) => item.id === effective)!.text)}
+            </p>
+          </fieldset>
         )}
 
         <div className="controls">
@@ -574,7 +573,8 @@ function MyAddress({ copies }: { copies: AccountCopies }) {
   const needKey = (
     <>
       <p>
-        <b>To receive messages you first need your own key.</b>
+        <b>To receive messages you first need your own key.</b> A key you make here is the same as
+        one made on the <Link to="/lecture/keys">Keys page</Link>, and appears there too.
       </p>
       <MakeMyKey id="receive" session={session} />
     </>

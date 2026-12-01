@@ -75,7 +75,7 @@ export function extendedEuclid(m: bigint, bInput: bigint): EeaResult {
     B = T;
     rows.push({ q, A, B });
   }
-  throw new Error('Too many steps.');
+  throw new Error('These numbers need too many steps to show. Use smaller numbers.');
 }
 
 // ch09: square and multiply
@@ -273,7 +273,8 @@ export function rsaSetup(p: bigint, q: bigint, e: bigint): RsaSetup {
   if (p === q) throw new Error('p and q must be different primes.');
   const n = p * q,
     phi = (p - 1n) * (q - 1n);
-  if (phi <= 2n) throw new Error('These primes are too small. Try p = 11, q = 17.');
+  if (phi <= 2n)
+    throw new Error('With primes this small, no e fits 1 < e < φ(n). Try p = 11, q = 17.');
   if (e <= 1n || e >= phi) throw new Error(`e must satisfy 1 < e < φ(n) = ${phi}.`);
   const coprime = gcdTable(e, phi);
   if (coprime.gcd !== 1n)

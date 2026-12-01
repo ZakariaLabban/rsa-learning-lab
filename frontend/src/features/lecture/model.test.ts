@@ -178,7 +178,7 @@ describe('ch09 RSA by hand', () => {
     expect(() => rsaSetup(11n, 11n, 7n)).toThrow('different');
     expect(() => rsaSetup(17n, 11n, 4n)).toThrow('gcd(e, φ(n)) = 4');
     expect(() => rsaSetup(17n, 11n, 160n)).toThrow('1 < e < φ(n)');
-    expect(() => rsaSetup(2n, 3n, 3n)).toThrow('too small');
+    expect(() => rsaSetup(2n, 3n, 3n)).toThrow('With primes this small');
   });
   it('tests primality correctly and suggests a valid exponent', () => {
     const primes = new Set([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]);

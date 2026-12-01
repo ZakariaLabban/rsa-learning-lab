@@ -186,7 +186,7 @@ export function PrimalityPage() {
           n = 221, a = 5 (composite)
         </button>
         <button type="button" onClick={() => example('221', '21')}>
-          n = 221, a = 21 (a liar)
+          n = 221, a = 21 (composite, a liar)
         </button>
       </div>
       {run && <Steps key={`${run.n}-${run.a}`} run={run} />}

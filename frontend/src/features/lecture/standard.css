@@ -2475,3 +2475,206 @@
   padding: 0;
   border: 0;
 }
+
+/* running head: mark and name on the left, quiet controls on the right */
+.lecture header.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 3.75rem;
+  padding: 0.45rem clamp(0.75rem, 2vw, 1.5rem);
+  background: var(--paper);
+  border-bottom: 2px solid var(--rule);
+}
+.lecture .bar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0.25rem;
+  padding: 0.2rem;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lecture .brand-mark {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+.lecture .brand-mark .tile {
+  fill: var(--ink);
+}
+.lecture .brand-mark .key {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lecture .bar .brand:hover .brand-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+.lecture .bar .tagline {
+  flex: 1;
+  margin-left: 0.6rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--hair);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* every control in the head looks the same: no box until it is pointed at */
+.lecture .bar .rail-toggle,
+.lecture .bar .theme,
+.lecture .bar .account-link,
+.lecture .bar .lesson-guide-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  padding: 0 0.7rem;
+  border: 1.5px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.9rem/1.2 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.lecture .bar .rail-toggle:hover,
+.lecture .bar .theme:hover,
+.lecture .bar .account-link:hover,
+.lecture .bar .lesson-guide-trigger:hover {
+  background: var(--band);
+  color: var(--on-band);
+}
+.lecture .bar .account-link[data-signed-in='true'] {
+  border-color: var(--hair);
+}
+/* the contents and theme switches are icons with a spoken name */
+.lecture .bar .rail-toggle span,
+.lecture .bar .theme span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.lecture .bar .rail-toggle,
+.lecture .bar .theme {
+  padding: 0;
+}
+.lecture .bar .theme {
+  margin-left: 0.15rem;
+}
+@media (max-width: 860px) {
+  .lecture .bar .tagline,
+  .lecture .bar .rail-toggle {
+    display: none;
+  }
+  .lecture .bar .guide-slot {
+    margin-left: auto;
+  }
+}
+@media (max-width: 640px) {
+  .lecture .bar .account-link-copy {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .lecture .bar .account-link {
+    padding: 0;
+  }
+}
+@media (max-width: 400px) {
+  .lecture .bar .brand {
+    font-size: 1.05rem;
+    gap: 0.5rem;
+  }
+}
+
+/* the encryption method is always visible; the chosen one is explained under it */
+.lecture fieldset.methods {
+  margin: 0.9rem 0 1rem;
+  padding: 0;
+  border: 0;
+}
+.lecture fieldset.methods legend {
+  margin-bottom: 0.45rem;
+  padding: 0;
+  font: 700 0.92rem/1.3 var(--sans);
+}
+.lecture .method-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 41rem;
+}
+.lecture .method-picks .method {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1.5px solid var(--rule);
+  font: 600 0.95rem/1.3 var(--sans);
+  cursor: pointer;
+}
+.lecture .method-picks .method + .method {
+  border-left-width: 0;
+}
+.lecture .method-picks .method.picked {
+  background: var(--band);
+  color: var(--on-band);
+}
+.lecture .method-picks .method:has(input:disabled) {
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.lecture .method-note {
+  margin: 0.55rem 0 0;
+  max-width: 41rem;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+}
+@media (max-width: 640px) {
+  .lecture .method-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lecture .method-picks .method + .method {
+    border-left-width: 1.5px;
+    border-top-width: 0;
+  }
+}
+
+/* warnings that must not be missed: the first words in bold red, the rest plain */
+.lecture .practice-warning,
+.lecture .keep-warning {
+  margin: 0.45rem 0 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.lecture .keep-warning {
+  margin-bottom: 0.4rem;
+}
+.lecture .practice-warning b,
+.lecture .keep-warning b {
+  color: var(--red);
+  font-weight: 700;
+}

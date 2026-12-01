@@ -49,10 +49,11 @@ export function PrivacyPage() {
         Supabase processes your email and manages your session. This browser stores the session to
         keep you signed in. While you are signed in, your account’s public keys, contacts and
         verification choices sync to cloud storage, together with any public-key sharing links you
-        create. Practice results saved by earlier versions of the app also sync; the current
-        practice page saves none. A private key is uploaded only as the encrypted copy you choose to
-        save. Signing in never uploads guest data automatically: importing guest public data is a
-        separate choice on the Account page, and the guest profile stays on this device.
+        create. Practice results saved by earlier versions of the app also sync. The practice page
+        keeps your answers in this browser only, for each profile. A private key is uploaded only as
+        the encrypted copy you choose to save. Signing in never uploads guest data automatically:
+        importing guest public data is a separate choice on the Account page, and the guest profile
+        stays on this device.
       </p>
       <p>
         Contact names, public keys and QR codes do not establish identity. Verify fingerprints
@@ -60,8 +61,9 @@ export function PrivacyPage() {
       </p>
       <h2>Deletion</h2>
       <p>
-        Use Clear Local Data on the Account page to remove this profile’s local keys and contacts.
-        To clear guest data, sign out first. Downloaded files must be removed separately.
+        Use Clear Local Data on the Account page to remove this profile’s local keys, contacts and
+        practice answers. To clear guest data, sign out first. Downloaded files must be removed
+        separately.
       </p>
       <p>
         When you delete a synced key or contact, or revoke a sharing link, the cloud marks it as

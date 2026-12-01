@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { STORAGE_KEY, useKeyringStore } from '../keyring';
 import { clearKeyVault } from '../engine/client';
 import { progressKey } from '../features/lessons/practiceProgress';
+import { savedPracticeKey } from '../features/lecture/practiceSaved';
 
 import { useAuth } from './AuthProvider';
 import { localClearKey, purgeObsoleteLocalData } from './localDataKey';
@@ -29,7 +30,7 @@ export function ClearLocalData() {
       localStorage.setItem(localClearKey(accountId), crypto.randomUUID());
       if (accountId) clearSyncCheckpoint(accountId, localStorage);
       keyring.clearAll();
-      purgeObsoleteLocalData(localStorage, accountId, [STORAGE_KEY, progressKey]);
+      purgeObsoleteLocalData(localStorage, accountId, [STORAGE_KEY, progressKey, savedPracticeKey]);
 
       setConfirming(false);
       setConfirmation('');

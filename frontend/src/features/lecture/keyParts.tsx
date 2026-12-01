@@ -143,13 +143,16 @@ export function KeyMade({ session, next }: { session: Session; next: string }) {
         <strong>Your key “{made.name}” is ready.</strong> {next}
       </p>
       {/* the choice sits right here, because the form that held it is gone now */}
-      <p className={state.rememberPrivate && !state.storageProblem ? 'note' : 'warn'}>
-        {state.storageProblem
-          ? `It was not saved. ${state.storageProblem} To keep this key, download it from “Private key (secret)” on the Keys page.`
-          : state.rememberPrivate
-            ? 'It is saved on this device and will still be here next time.'
-            : 'It lasts only until you reload or close this tab, unless you keep it.'}
-      </p>
+      {state.rememberPrivate && !state.storageProblem ? (
+        <p className="note">It is saved on this device and will still be here next time.</p>
+      ) : (
+        <p className="keep-warning">
+          <b>Not saved yet.</b>{' '}
+          {state.storageProblem
+            ? `${state.storageProblem} To keep this key, download it from “Private key (secret)” on the Keys page.`
+            : 'This key is lost when you reload or close this tab. Keep it on this device, or download a copy of its private key below.'}
+        </p>
+      )}
       <KeepKeys label="Keep it on this device (all my private keys, saved unencrypted)" />
     </div>
   );
