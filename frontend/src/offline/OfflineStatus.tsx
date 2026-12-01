@@ -16,6 +16,7 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
+  const [later, setLater] = useState(false);
   // True once this page is controlled by the worker, i.e. every guest file is cached.
   const [installed, setInstalled] = useState(
     () => 'serviceWorker' in navigator && !!navigator.serviceWorker.controller,
@@ -58,8 +59,10 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
       .register(SERVICE_WORKER_URL)
       .then((registration) => {
         const check = () => {
-          if (active && registration.waiting && container.controller)
+          if (active && registration.waiting && container.controller) {
             setWaiting(registration.waiting);
+            setLater(false);
+          }
         };
         check();
         registration.addEventListener('updatefound', () => {
@@ -99,10 +102,14 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
         </button>
       </div>
     );
-  if (waiting)
+  if (waiting && !later)
     return (
       <div className="offline-status" role="status">
-        A new version of RSA Lab is ready. Reloading clears keys held only in this tab’s memory.{' '}
+        A new version of RSA Lab is ready. Reloading forgets private keys you have not kept or
+        downloaded.{' '}
+        <button type="button" onClick={() => setLater(true)}>
+          Later
+        </button>{' '}
         <button
           type="button"
           onClick={() => {

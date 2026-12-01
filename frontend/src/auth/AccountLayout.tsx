@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
+import { Brand } from '../components/Brand';
 import { useLabTheme } from '../app/LabTheme';
 import '../features/lecture/standard.css';
 import './account.css';
@@ -13,9 +14,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
         Skip to account content
       </a>
       <header className="bar">
-        <Link to="/" className="brand">
-          RSA Lab
-        </Link>
+        <Brand />
         <span className="tagline">Learn RSA step by step</span>
         <Link to="/" className="alt">
           Back to the lessons →
