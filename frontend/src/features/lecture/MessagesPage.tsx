@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useBrowserSession } from '../../app/useBrowserSession';
 import { downloadBlob } from '../../components/download';
 import { utf8 } from '../../engine/encoding';
-import type { SignatureResult } from '../../engine/rsa';
+import { capabilities, type SignatureResult } from '../../engine/rsa';
 import {
   fileSlug,
   isChecked,
@@ -22,7 +22,7 @@ import {
   textCapacity,
   type PaddingMode,
 } from '../encrypt/model';
-import { looksLikeJwe } from '../../engine/standard';
+import { looksLikeJwe, rawBytes } from '../../engine/standard';
 import { messageJob } from '../messages/client';
 import { FORMAT_NAMES, TEXT_TYPE, type MessageFormat, type Opened } from '../messages/model';
 import { isPractice, signatureNote, startingRecipient, startingSigner } from '../messages/people';
@@ -49,7 +49,7 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
   {
     id: 'oaep',
     label: 'RSA with OAEP padding',
-    text: 'RSA locks the message directly, after adding random padding so the same message never gives the same result. Only short messages fit (about 190 bytes for 2048 bits). Result: base64.',
+    text: 'RSA locks the message directly, after adding random padding so the same message never gives the same result. A long message is cut into blocks of up to 190 bytes (2048-bit key), and each block is padded and locked on its own. Result: base64.',
   },
   {
     id: 'textbook',
@@ -90,6 +90,10 @@ function savedName({ format, file }: Result) {
   return `${fileSlug(dot > 0 ? file.name.slice(0, dot) : file.name)}.jwe`;
 }
 
+// how many RSA blocks a base64 result holds
+const oaepBlocks = (result: Result) =>
+  rawBytes(result.text).length / capabilities(result.recipient.key).width;
+
 function WhatHappened({ result }: { result: Result }) {
   const who = result.recipient.label;
   return (
@@ -117,7 +121,9 @@ function WhatHappened({ result }: { result: Result }) {
           <>
             <li>
               {result.format === 'oaep'
-                ? 'Random OAEP padding was added to the message.'
+                ? oaepBlocks(result) > 1
+                  ? `The message was cut into ${oaepBlocks(result)} blocks of up to ${capabilities(result.recipient.key).oaepMaxBytes} bytes, and random OAEP padding was added to each. Each block’s padding also records its place, so a moved or missing block is caught.`
+                  : 'Random OAEP padding was added to the message.'
                 : 'The message was cut into blocks, each smaller than n.'}
             </li>
             <li>
@@ -203,7 +209,10 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
     [result, setResult] = useState<Result | null>(null);
   const limits = recipient ? recipientLimits(recipient) : null;
   const effective: PaddingMode = kind === 'file' || signer ? 'hybrid' : method;
-  const capacity = recipient && kind === 'text' ? textCapacity(recipient, effective, text) : null;
+  const capacity =
+    recipient && kind === 'text'
+      ? textCapacity(recipient, effective, text, { oaepBlocks: true })
+      : null;
   const inputs = [
     selected,
     recipient?.fingerprint,
@@ -374,6 +383,9 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
               {capacity && !keyProblem && (
                 <small>
                   {capacity.length.toLocaleString()} of {capacity.max.toLocaleString()} bytes
+                  {effective !== 'hybrid' &&
+                    capacity.blocks > 1 &&
+                    ` · ${capacity.blocks.toLocaleString()} blocks`}
                 </small>
               )}
               {!keyProblem && capacity?.problem && (

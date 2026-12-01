@@ -7,6 +7,7 @@ import { os2ip, type PrivateKey } from '../../engine/math';
 import { toHex, utf8 } from '../../engine/encoding';
 import {
   capabilities,
+  MAX_OAEP_BLOCKS,
   openEnvelope,
   sealBasic,
   sealHybrid,
@@ -100,13 +101,22 @@ export function recipientLimits(recipient: Recipient) {
   };
 }
 
-/** Byte count / limit line for the text box, and a problem message when it does not fit. */
-export function textCapacity(recipient: Recipient, mode: PaddingMode, text: string) {
+/**
+ * Byte count / limit line for the text box, and a problem message when it does not fit.
+ * `oaepBlocks`: the page splits long OAEP messages into blocks (the messages page does).
+ */
+export function textCapacity(
+  recipient: Recipient,
+  mode: PaddingMode,
+  text: string,
+  { oaepBlocks = false }: { oaepBlocks?: boolean } = {},
+) {
   const { caps } = recipientLimits(recipient);
   const length = utf8.encode(text).length;
   if (mode === 'hybrid')
     return {
       length,
+      blocks: 1,
       max: HYBRID_TEXT_LIMIT,
       summary: `${length} / ${HYBRID_TEXT_LIMIT} bytes · AES encrypts the text, RSA only the 32-byte AES key`,
       problem:
@@ -114,10 +124,26 @@ export function textCapacity(recipient: Recipient, mode: PaddingMode, text: stri
           ? `This page encrypts at most ${HYBRID_TEXT_LIMIT} bytes of text; yours is ${length}. Use file encryption for bigger data.`
           : undefined,
     };
+  if (mode === 'oaep' && oaepBlocks) {
+    const chunk = caps.oaepMaxBytes,
+      max = chunk * MAX_OAEP_BLOCKS;
+    const blocks = Math.max(1, Math.ceil(length / Math.max(1, chunk)));
+    return {
+      length,
+      blocks,
+      max,
+      summary: `${length} / ${max} bytes · ${blocks} block${blocks === 1 ? '' : 's'} of up to ${chunk} bytes`,
+      problem:
+        caps.oaep && length > max
+          ? `With OAEP and a ${caps.bits}-bit key a message fits at most ${max} bytes (${MAX_OAEP_BLOCKS} blocks of ${chunk}); yours is ${length}. Use the hybrid method for longer messages.`
+          : undefined,
+    };
+  }
   if (mode === 'oaep') {
     const max = caps.oaepMaxBytes;
     return {
       length,
+      blocks: 1,
       max,
       summary: `${length} / ${max} bytes`,
       problem:
@@ -130,6 +156,7 @@ export function textCapacity(recipient: Recipient, mode: PaddingMode, text: stri
   const blocks = Math.max(1, Math.ceil(length / chunk));
   return {
     length,
+    blocks,
     max: TEXT_LIMIT,
     summary: `${length} / ${TEXT_LIMIT} bytes · ${blocks} block${blocks === 1 ? '' : 's'} of up to ${chunk} byte${chunk === 1 ? '' : 's'}`,
     problem:
