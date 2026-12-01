@@ -287,7 +287,7 @@ test.describe('mocked Supabase account flow', () => {
     await page.getByRole('button', { name: 'Sign out of this browser' }).click();
     await expect(page.getByLabel('Email address')).toBeVisible();
     await expect(other.getByRole('link', { name: 'Account: sign in', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'Back to RSA Lab' }).click();
+    await page.getByRole('link', { name: 'Back to RSAcademy' }).click();
     await expect(page.getByRole('link', { name: 'Account: sign in', exact: true })).toBeVisible();
   });
 

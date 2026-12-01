@@ -216,7 +216,7 @@ function friendlyOpenError(message: string): string {
   if (message.includes('None of your'))
     return 'None of your private keys matches this envelope. It was encrypted for someone else’s key, or you need to import your key pair on the Keys page.';
   if (message.includes('Invalid') || message.includes('envelope'))
-    return 'This isn’t a complete RSA Lab envelope. Paste the whole text, starting with rsa-lab.v2:';
+    return 'This isn’t a complete RSAcademy envelope. Paste the whole text, starting with rsa-lab.v2:';
   return 'Decryption failed: the envelope was altered, or it doesn’t match this key.';
 }
 

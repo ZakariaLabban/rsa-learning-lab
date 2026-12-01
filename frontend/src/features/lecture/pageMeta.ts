@@ -1,4 +1,4 @@
-export const SITE_NAME = 'RSA Lab';
+export const SITE_NAME = 'RSAcademy';
 export const DEFAULT_TITLE = `${SITE_NAME} · Learn RSA step by step`;
 export const DEFAULT_DESCRIPTION =
   'Learn RSA one step at a time: the GCD, inverse, fast-power, Miller–Rabin and CRT tables, then RSA by hand, signatures, attacks and real encryption in your browser.';

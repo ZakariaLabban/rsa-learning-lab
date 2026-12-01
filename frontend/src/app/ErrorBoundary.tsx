@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Kept in the browser console only, for whoever is debugging; never uploaded.
-    console.error('RSA Lab could not show this page.', error, info.componentStack);
+    console.error('RSAcademy could not show this page.', error, info.componentStack);
   }
 
   componentDidUpdate(previous: Props) {

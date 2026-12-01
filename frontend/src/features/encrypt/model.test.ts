@@ -131,7 +131,7 @@ describe('decrypting a received envelope', () => {
     await expect(decryptReceived(sealedForSomeoneElse.sealed.envelope, entries)).rejects.toThrow(
       'None of your private keys matches',
     );
-    await expect(decryptReceived('hello', entries)).rejects.toThrow('complete RSA Lab envelope');
+    await expect(decryptReceived('hello', entries)).rejects.toThrow('complete RSAcademy envelope');
     await expect(decryptReceived('rsa-lab.v1:abc', entries)).rejects.toThrow('Legacy v1');
 
     const value = parseEnvelope(run.sealed.envelope);

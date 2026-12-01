@@ -29,7 +29,7 @@ export function AuthPage() {
   const [removeLocal, setRemoveLocal] = useState(false);
   const [message, setMessage] = useState(() => signOutResult.message);
   useEffect(() => {
-    document.title = 'Account · RSA Lab';
+    document.title = 'Account · RSAcademy';
   }, []);
   const [error, setError] = useState(() => {
     if (signOutResult.error) return signOutResult.error;
@@ -204,14 +204,14 @@ export function AuthPage() {
 
   return (
     <AccountLayout>
-      <Link to="/">← Back to RSA Lab</Link>
+      <Link to="/">← Back to RSAcademy</Link>
 
-      <h1 className="account-title">RSA Lab Account</h1>
+      <h1 className="account-title">RSAcademy Account</h1>
 
       <p className="lead">
         {session
           ? 'You are signed in. Continue to the lab to pick up your lessons.'
-          : 'Sign in to access optional account features. You can always use RSA Lab without an account.'}
+          : 'Sign in to access optional account features. You can always use RSAcademy without an account.'}
       </p>
 
       <p>

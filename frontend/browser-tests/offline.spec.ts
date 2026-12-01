@@ -142,7 +142,7 @@ test('after the first visit, deep links reload offline and keygen/encrypt/decryp
 
   // The browser's own offline signal shows the notice, and it clears when back online.
   await context.setOffline(true);
-  await expect(page.getByText('You are offline. RSA Lab is saved in this browser')).toBeVisible();
+  await expect(page.getByText('You are offline. RSAcademy is saved in this browser')).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText('You are offline.')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -160,7 +160,7 @@ test('a new version waits for the user, then replaces the old cache without user
   await server.close();
   server = await startServer(buildWithNewVersion('00000000feedbeef'));
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.update());
-  const notice = page.getByText('A new version of RSA Lab is ready.');
+  const notice = page.getByText('A new version of RSAcademy is ready.');
   await expect(notice).toBeVisible();
   // Nothing changes until the user agrees: the old version still controls the page.
   expect(await shellCaches(page)).toContain(oldCache);

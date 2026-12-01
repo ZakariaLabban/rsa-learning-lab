@@ -63,7 +63,7 @@ function Experiences() {
   ) : (
     <LectureShell />
   );
-  return <Suspense fallback={<p role="status">Opening RSA Lab…</p>}>{page}</Suspense>;
+  return <Suspense fallback={<p role="status">Opening RSAcademy…</p>}>{page}</Suspense>;
 }
 
 function Guarded() {
