@@ -1,4 +1,4 @@
-# RSA Lab
+# RSAcademy
 
 An educational RSA application for EECE 455/632, Project 12. The working core runs
 in the browser: exact 1024/2048-bit key generation, textbook/OAEP encryption,

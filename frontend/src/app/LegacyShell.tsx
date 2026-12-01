@@ -106,7 +106,7 @@ export default function LegacyShell({ active }: { active: boolean }) {
   const closeHelp = useCallback(() => setHelp(false), []);
   const current = routes.find((route) => matches(route.path));
   useEffect(() => {
-    if (active) document.title = `${current?.label ?? 'Overview'} · RSA Lab`;
+    if (active) document.title = `${current?.label ?? 'Overview'} · RSAcademy`;
   }, [current, active]);
   const keyProps = {
     labKey: session.key,

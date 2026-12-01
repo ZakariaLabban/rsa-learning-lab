@@ -412,7 +412,7 @@ test('every lesson has a short idea, why you need it, and a words list; the tab 
   await page.goto('/lecture/gcd');
   await expect(page.locator('.idea')).toContainText('biggest number that divides both');
   await expect(page.locator('.used-for')).toContainText('Why you need it');
-  await expect(page).toHaveTitle(/Greatest common divisor · RSA Lab/);
+  await expect(page).toHaveTitle(/Greatest common divisor · RSAcademy/);
   await page.getByText('Words you need').click();
   await expect(page.locator('.words dt', { hasText: 'Relatively prime' })).toBeVisible();
 });

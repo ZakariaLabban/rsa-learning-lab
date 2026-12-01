@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-// the RSA Lab mark: a key whose bow is two linked rings, the primes p and q that
+// the RSAcademy mark: a key whose bow is two linked rings, the primes p and q that
 // make every RSA key. it is drawn in the text colour, so it follows the theme
 export function BrandMark() {
   return (
@@ -16,7 +16,7 @@ export function Brand() {
   return (
     <Link to="/" className="brand">
       <BrandMark />
-      <span className="brand-name">RSA Lab</span>
+      <span className="brand-name">RSAcademy</span>
     </Link>
   );
 }

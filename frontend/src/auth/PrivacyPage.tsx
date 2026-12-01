@@ -10,7 +10,7 @@ const deletionRequest =
 
 export function PrivacyPage() {
   useEffect(() => {
-    document.title = 'Privacy and data · RSA Lab';
+    document.title = 'Privacy and data · RSAcademy';
   }, []);
   return (
     <AccountLayout>
@@ -19,8 +19,8 @@ export function PrivacyPage() {
       <h1 className="account-title">Privacy and Data</h1>
 
       <p>
-        RSA Learning Lab is an educational application. You can use its RSA lessons and
-        cryptographic tools without creating an account.
+        RSAcademy is an educational application. You can use its RSA lessons and cryptographic tools
+        without creating an account.
       </p>
 
       <h2>Data in this browser</h2>
@@ -85,8 +85,8 @@ export function PrivacyPage() {
 
       <h2>Security limitations</h2>
       <p>
-        RSA Learning Lab contains educational cryptographic implementations that have not undergone
-        a production security audit. Do not use the application to protect sensitive information.
+        RSAcademy contains educational cryptographic implementations that have not undergone a
+        production security audit. Do not use the application to protect sensitive information.
       </p>
 
       <p>

@@ -85,8 +85,8 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
     return (
       <div className="offline-status" role="status">
         {installed
-          ? 'You are offline. RSA Lab is saved in this browser, so guest tools keep working.'
-          : 'You are offline. RSA Lab has not finished saving for offline use, so pages that have not loaded yet need a connection.'}{' '}
+          ? 'You are offline. RSAcademy is saved in this browser, so guest tools keep working.'
+          : 'You are offline. RSAcademy has not finished saving for offline use, so pages that have not loaded yet need a connection.'}{' '}
         <button type="button" onClick={() => setOfflineDismissed(true)}>
           Dismiss
         </button>
@@ -95,7 +95,7 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
   if (updatedElsewhere)
     return (
       <div className="offline-status" role="status">
-        RSA Lab was updated in another tab. Pages you have not opened here may fail until you
+        RSAcademy was updated in another tab. Pages you have not opened here may fail until you
         reload.{' '}
         <button type="button" onClick={() => location.reload()}>
           Reload to finish
@@ -105,7 +105,7 @@ export function OfflineStatus({ enabled = import.meta.env.PROD }: { enabled?: bo
   if (waiting && !later)
     return (
       <div className="offline-status" role="status">
-        A new version of RSA Lab is ready. Reloading forgets private keys you have not kept or
+        A new version of RSAcademy is ready. Reloading forgets private keys you have not kept or
         downloaded.{' '}
         <button type="button" onClick={() => setLater(true)}>
           Later

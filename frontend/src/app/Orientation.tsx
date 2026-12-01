@@ -44,7 +44,7 @@ export function Orientation({ onClose }: { onClose: () => void }) {
         >
           <X size={20} />
         </button>
-        <h2 id="orientation-title">Welcome to RSA Lab</h2>
+        <h2 id="orientation-title">Welcome to RSAcademy</h2>
         <p>
           Start with the worked example. Learn and Break pages marked “planned” will arrive as their
           issues are implemented.

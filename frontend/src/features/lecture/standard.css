@@ -2788,3 +2788,18 @@
   background: var(--select);
   color: var(--ink);
 }
+/* the smallest phones: a smaller name and mark, so the head still fits on one line */
+@media (max-width: 400px) {
+  .lecture .bar .brand {
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 1.12rem;
+  }
+  .lecture .lab-mark {
+    width: 1.55rem;
+    height: 1.55rem;
+  }
+  .lecture header.bar {
+    gap: 0.15rem;
+  }
+}

@@ -11,7 +11,7 @@ test.describe('unknown addresses', () => {
   }) => {
     await page.goto('/lecture/not-a-lesson');
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-    await expect(page).toHaveTitle('Page not found · RSA Lab');
+    await expect(page).toHaveTitle('Page not found · RSAcademy');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     await page.getByRole('link', { name: 'Back to the course map' }).click();
     await expect(page).toHaveURL(/\/lecture$/);
@@ -65,15 +65,15 @@ test.describe('error page', () => {
 test.describe('titles, descriptions and sharing', () => {
   test('each lesson has its own title and description', async ({ page }) => {
     await page.goto('/lecture/gcd');
-    await expect(page).toHaveTitle('Greatest common divisor · RSA Lab');
+    await expect(page).toHaveTitle('Greatest common divisor · RSAcademy');
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       'content',
       'Divide and keep the remainder until it is 0.',
     );
     await page.getByRole('link', { name: /Next lesson/ }).click();
-    await expect(page).toHaveTitle('Inverse mod m · RSA Lab');
+    await expect(page).toHaveTitle('Inverse mod m · RSAcademy');
     await page.goto('/lecture');
-    await expect(page).toHaveTitle('RSA Lab · Learn RSA step by step');
+    await expect(page).toHaveTitle('RSAcademy · Learn RSA step by step');
   });
 
   test('the page head has a description, icons and link-preview tags', async ({ page }) => {
@@ -85,7 +85,7 @@ test.describe('titles, descriptions and sharing', () => {
       'href',
       '/apple-touch-icon.png',
     );
-    await expect(head.locator('meta[property="og:title"]')).toHaveAttribute('content', /RSA Lab/);
+    await expect(head.locator('meta[property="og:title"]')).toHaveAttribute('content', /RSAcademy/);
     await expect(head.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
       /og-image\.png$/,
@@ -143,7 +143,7 @@ test.describe('per-page canonical links (when the build has a public address)', 
     );
     await page.getByRole('link', { name: /Previous/ }).click();
     await expect(canonical).toHaveAttribute('href', 'https://rsa-lab.example/lecture/gcd');
-    await page.getByRole('link', { name: 'RSA Lab', exact: true }).click();
+    await page.getByRole('link', { name: 'RSAcademy', exact: true }).click();
     await expect(canonical).toHaveAttribute('href', 'https://rsa-lab.example/');
   });
 });

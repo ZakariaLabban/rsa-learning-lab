@@ -23,7 +23,7 @@ function SharedKey({ path }: { path: string }) {
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
-    document.title = 'Shared public key · RSA Lab';
+    document.title = 'Shared public key · RSAcademy';
   }, []);
 
   useEffect(() => {
