@@ -57,7 +57,7 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
   {
     id: 'hybrid',
     label: 'Hybrid (recommended)',
-    text: 'A random AES key locks your message (fast, any length); RSA locks only that small AES key. This is how real systems work. Needs a 1024 or 2048-bit key. Result: a standard JWE.',
+    text: 'A random AES key locks your message (fast, even when it is long); RSA locks only that small AES key. This is how real systems work. Needs a 1024 or 2048-bit key. Result: a standard JWE.',
   },
   {
     id: 'oaep',
@@ -590,7 +590,7 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
               ? encrypting
                 ? 'Encrypting…'
                 : 'Signing…'
-              : `${encrypting ? 'Encrypt' : 'Sign'} ${kind === 'file' ? 'file' : 'message'}`}
+              : `${action === 'both' ? 'Sign and encrypt' : encrypting ? 'Encrypt' : 'Sign'} ${kind === 'file' ? 'file' : 'message'}`}
           </button>
           {encrypting && !recipient && <span className="note">First choose who it is for.</span>}
         </div>
@@ -1040,7 +1040,7 @@ export function MessagesPage() {
   const [round, setRound] = useState(0);
   return (
     <LessonArticle tool>
-      <LessonHeader title="Send and receive secret messages" />
+      <LessonHeader title="Send and receive messages" />
       <Idea>
         To <b>send</b>, lock a message with the receiver’s <b>public</b> key. To <b>receive</b>,
         open it with your own <b>private</b> key. To <b>sign</b>, use your own <b>private</b> key;

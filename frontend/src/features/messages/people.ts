@@ -34,7 +34,7 @@ export function signatureNote(valid: boolean, entry: KeyEntry): SignatureNote {
     };
   if (isPractice(entry))
     return {
-      tone: 'warn',
+      tone: 'neutral',
       text: `✓ Valid with the practice key ${entry.name}. But anyone can sign with a practice key, so it does not show who sent this.`,
     };
   // only a private key held here proves that a key is yours. a synced row alone does not
