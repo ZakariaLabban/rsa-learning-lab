@@ -1,7 +1,8 @@
-import type { MessageJob, MessageResult, Opened, Sealed } from './model';
+import type { MessageJob, MessageResult, Opened, Sealed, Verified } from './model';
 
-export function messageJob(job: Extract<MessageJob, { type: 'seal' }>): Promise<Sealed>;
+export function messageJob(job: Extract<MessageJob, { type: 'seal' | 'sign' }>): Promise<Sealed>;
 export function messageJob(job: Extract<MessageJob, { type: 'open' }>): Promise<Opened>;
+export function messageJob(job: Extract<MessageJob, { type: 'verify' }>): Promise<Verified>;
 export function messageJob(job: MessageJob): Promise<MessageResult> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });

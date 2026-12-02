@@ -1,15 +1,12 @@
 // plain RSA ciphertext as base64: just the bytes C, with nothing added.
 // OpenSSL reads this directly
 import { decryptCrt, i2osp, os2ip, type PrivateKey, type PublicKey } from '../math';
-import { concat, equalBytes, fromBase64, fromHex, toBase64 } from '../encoding';
+import { concatAll, fromBase64, fromHex, toBase64 } from '../encoding';
 import {
-  BLOCKS_CHANGED,
   capabilities,
-  MAX_OAEP_BLOCKS,
-  MAX_TEXTBOOK_BLOCKS,
-  oaepBlockLabel,
-  oaepDecryptBlocks,
-  oaepDecryptTrace,
+  MAX_OAEP_BYTES,
+  oaepBlockCount,
+  oaepDecrypt,
   oaepEncryptBlocks,
   textbookEncryptBytes,
   type BasicMode,
@@ -29,13 +26,12 @@ export async function sealRaw(key: PublicKey, data: Uint8Array, mode: BasicMode)
   }
   // OAEP: one block when the message fits, otherwise one padded block per piece
   const blocks =
-    mode === 'oaep'
-      ? (await oaepEncryptBlocks(key, data)).ciphertexts
-      : textbookEncryptBytes(key, data);
-  return toBase64(concat(...blocks));
+    mode === 'oaep' ? await oaepEncryptBlocks(key, data) : textbookEncryptBytes(key, data);
+  return toBase64(concatAll(blocks));
 }
 
-const MAX_RAW_BYTES = MAX_TEXTBOOK_BLOCKS * 256;
+// far above what 100,000 bytes of text become with any key
+const MAX_RAW_BYTES = 1024 * 1024;
 
 // accepts base64 (line breaks allowed, as OpenSSL writes them) or hexadecimal
 export function rawBytes(value: string): Uint8Array {
@@ -70,7 +66,7 @@ function textbook(key: PrivateKey, data: Uint8Array): Uint8Array | null {
     }
     chunks.push(chunk);
   }
-  const result = concat(...chunks);
+  const result = concatAll(chunks);
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(result);
   } catch {
@@ -79,46 +75,31 @@ function textbook(key: PrivateKey, data: Uint8Array): Uint8Array | null {
   return result;
 }
 
-export async function openRaw<K extends PrivateKey>(
+// opens with one chosen private key. padding can be checked, so OAEP is tried before textbook
+export async function openRaw(
   value: string,
-  keys: readonly K[],
-): Promise<{ data: Uint8Array; mode: BasicMode; key: K }> {
+  key: PrivateKey,
+): Promise<{ data: Uint8Array; mode: BasicMode }> {
   const data = rawBytes(value);
-  const fitting = keys.filter((key) => data.length % capabilities(key).width === 0);
-  // padding can be checked, so every key gets an OAEP try before textbook is considered.
-  // the first block shows whether the key is right; after that, a failing block means the
-  // message was changed, and nothing is returned
-  for (const key of fitting) {
-    const { oaep, width } = capabilities(key);
+  const { oaep, width } = capabilities(key);
+  if (data.length % width === 0) {
     const count = data.length / width;
-    if (!oaep || count > MAX_OAEP_BLOCKS) continue;
-    const blocks = Array.from({ length: count }, (_, i) =>
-      data.subarray(i * width, (i + 1) * width),
-    );
-    try {
-      await oaepDecryptTrace(key, blocks[0], oaepBlockLabel(0, count));
-    } catch {
-      continue; // not this key, or not OAEP
+    if (oaep && count <= oaepBlockCount(key, MAX_OAEP_BYTES)) {
+      const pieces: Uint8Array[] = [];
+      try {
+        for (let i = 0; i < count; i++)
+          pieces.push(await oaepDecrypt(key, data.subarray(i * width, (i + 1) * width)));
+        return { data: concatAll(pieces), mode: 'oaep' };
+      } catch (cause) {
+        // the first block shows whether the key and method fit. after that, every block must open
+        if (pieces.length)
+          throw new Error('Part of this message was changed, so it cannot be opened.', { cause });
+      }
     }
-    try {
-      return { data: (await oaepDecryptBlocks(key, blocks)).message, mode: 'oaep', key };
-    } catch (cause) {
-      throw new Error(BLOCKS_CHANGED, { cause });
-    }
+    const plain = textbook(key, data);
+    if (plain) return { data: plain, mode: 'textbook' };
   }
-  const answers: { data: Uint8Array; mode: BasicMode; key: K }[] = [];
-  for (const key of fitting) {
-    const result = textbook(key, data);
-    if (result && !answers.some((answer) => equalBytes(answer.data, result)))
-      answers.push({ data: result, mode: 'textbook', key });
-  }
-  if (answers.length === 1) return answers[0];
-  // textbook RSA has no check, so with two readable answers we cannot tell which is right
-  if (answers.length > 1)
-    throw new Error(
-      'More than one of your keys gives readable text, and textbook RSA cannot tell which is right. Choose one under “Choose the private key”.',
-    );
   throw new Error(
-    'None of your private keys can open this. Check that it was encrypted for one of your keys and copied completely. The lab reads RSA-OAEP with SHA-256, textbook RSA and standard JWE; OpenSSL’s default settings are different.',
+    'This private key cannot open this message. Choose the key it was locked for, and check that the message was copied completely. The lab reads RSA-OAEP with SHA-256, textbook RSA and standard JWE; OpenSSL’s default settings are different.',
   );
 }

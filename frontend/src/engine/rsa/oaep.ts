@@ -1,21 +1,19 @@
 import { decryptCrt, encryptInt, i2osp, os2ip, type PrivateKey, type PublicKey } from '../math';
-import { concat, oaepDecode, oaepEncode, utf8 } from '../encoding';
+import { oaepDecode, oaepEncode } from '../encoding';
 import { requireCapability } from './capabilities';
 
 const FAILED = 'Decryption failed. Check the key and ciphertext.';
-const EMPTY = new Uint8Array();
 
 /** OAEP encryption that also returns the padded block EM (what RSA actually encrypts). */
 export async function oaepEncryptTrace(
   key: PublicKey,
   message: Uint8Array,
   testSeed?: Uint8Array,
-  label: Uint8Array = EMPTY,
 ): Promise<{ encoded: Uint8Array; ciphertext: Uint8Array }> {
   const { width, oaepMaxBytes } = requireCapability(key, 'oaep');
   if (message.length > oaepMaxBytes)
     throw new RangeError(`OAEP-SHA256 accepts at most ${oaepMaxBytes} bytes with this key.`);
-  const encoded = await oaepEncode(message, width, testSeed, label);
+  const encoded = await oaepEncode(message, width, testSeed);
   return { encoded, ciphertext: i2osp(encryptInt(os2ip(encoded), key), width) };
 }
 
@@ -35,7 +33,6 @@ export async function oaepEncrypt(
 export async function oaepDecryptTrace(
   key: PrivateKey,
   ciphertext: Uint8Array,
-  label: Uint8Array = EMPTY,
 ): Promise<{ encoded: Uint8Array; message: Uint8Array }> {
   const { width } = requireCapability(key, 'oaep');
   try {
@@ -43,7 +40,7 @@ export async function oaepDecryptTrace(
     const value = os2ip(ciphertext);
     if (value >= key.n) throw new Error();
     const encoded = i2osp(decryptCrt(value, key).value, width);
-    return { encoded, message: await oaepDecode(encoded, label) };
+    return { encoded, message: await oaepDecode(encoded) };
   } catch {
     throw new Error(FAILED);
   }
@@ -54,108 +51,25 @@ export async function oaepDecrypt(key: PrivateKey, ciphertext: Uint8Array): Prom
   return (await oaepDecryptTrace(key, ciphertext)).message;
 }
 
-// ---- longer messages: OAEP block by block ----
-
-/** Most blocks one message may use. Each block costs one private-key operation to open. */
-export const MAX_OAEP_BLOCKS = 256;
-export const BLOCKS_CHANGED =
-  'Part of this message was changed, removed or moved, so it cannot be opened.';
-
-/**
- * The OAEP label of block `index` (0-based) out of `count`. A message that fits in one block
- * keeps the empty label, so it stays plain RSA-OAEP that any tool opens. With several blocks,
- * each label names the block's place, so a moved, missing or extra block fails its check.
- * Every block after the first also carries the first block's ciphertext, so a block taken
- * from another message cannot be slipped in either.
- */
-export function oaepBlockLabel(index: number, count: number, first?: Uint8Array): Uint8Array {
-  if (
-    !Number.isSafeInteger(count) ||
-    !Number.isSafeInteger(index) ||
-    count < 1 ||
-    count > MAX_OAEP_BLOCKS ||
-    index < 0 ||
-    index >= count
-  )
-    throw new RangeError('Invalid OAEP block position.');
-  if (count === 1) return EMPTY;
-  const place = utf8.encode(`RSAcademy OAEP block ${index + 1} of ${count}`);
-  if (index === 0) return place;
-  if (!first?.length) throw new RangeError('Later OAEP blocks need the first block.');
-  return concat(place, first);
-}
+/** Longest message that is split: 100,000 bytes of text, with room for its signature. */
+export const MAX_OAEP_BYTES = 140_000;
 
 /** How many OAEP blocks a message of `length` bytes needs (at least one). */
 export function oaepBlockCount(key: PublicKey, length: number): number {
-  const { oaepMaxBytes } = requireCapability(key, 'oaep');
-  if (!Number.isSafeInteger(length) || length < 0) throw new RangeError('Invalid length.');
-  return Math.max(1, Math.ceil(length / oaepMaxBytes));
-}
-
-/** Largest message, in bytes, that fits in MAX_OAEP_BLOCKS blocks with this key. */
-export function oaepBlocksMaxBytes(key: PublicKey): number {
-  return requireCapability(key, 'oaep').oaepMaxBytes * MAX_OAEP_BLOCKS;
+  return Math.max(1, Math.ceil(length / requireCapability(key, 'oaep').oaepMaxBytes));
 }
 
 /**
- * Splits the message into pieces of at most `oaepMaxBytes` (190 bytes for 2048 bits), pads
- * each with OAEP and encrypts it on its own. Every block but the last is full.
- * `testSeeds` (one per block) exist only for deterministic fixtures.
+ * Splits the message into pieces of at most `oaepMaxBytes` (190 bytes for 2048 bits) and
+ * encrypts each with standard RSA-OAEP. The blocks are independent of each other, so moving
+ * or removing whole blocks is not detected.
  */
-export async function oaepEncryptBlocks(
-  key: PublicKey,
-  message: Uint8Array,
-  testSeeds?: readonly Uint8Array[],
-): Promise<{ encoded: Uint8Array[]; ciphertexts: Uint8Array[] }> {
+export async function oaepEncryptBlocks(key: PublicKey, message: Uint8Array) {
   const { oaepMaxBytes } = requireCapability(key, 'oaep');
-  const count = oaepBlockCount(key, message.length);
-  if (count > MAX_OAEP_BLOCKS)
-    throw new RangeError(
-      `OAEP blocks accept at most ${oaepBlocksMaxBytes(key)} bytes with this key (${MAX_OAEP_BLOCKS} blocks).`,
-    );
-  if (testSeeds && testSeeds.length !== count) throw new RangeError('One test seed per block.');
-  const encoded: Uint8Array[] = [],
-    ciphertexts: Uint8Array[] = [];
-  for (let i = 0; i < count; i++) {
-    const piece = message.subarray(i * oaepMaxBytes, (i + 1) * oaepMaxBytes);
-    const block = await oaepEncryptTrace(
-      key,
-      piece,
-      testSeeds?.[i],
-      oaepBlockLabel(i, count, ciphertexts[0]),
-    );
-    encoded.push(block.encoded);
-    ciphertexts.push(block.ciphertext);
-  }
-  return { encoded, ciphertexts };
-}
-
-/**
- * Opens every block with its own label and joins the pieces. The result must be exactly what
- * oaepEncryptBlocks makes: full pieces, then one last piece that is not empty (unless the
- * whole message is one empty block). Anything else is refused.
- */
-export async function oaepDecryptBlocks(
-  key: PrivateKey,
-  ciphertexts: readonly Uint8Array[],
-): Promise<{ encoded: Uint8Array[]; message: Uint8Array }> {
-  const { oaepMaxBytes } = requireCapability(key, 'oaep');
-  const count = ciphertexts.length;
-  if (count < 1 || count > MAX_OAEP_BLOCKS) throw new Error(FAILED);
-  const encoded: Uint8Array[] = [],
-    pieces: Uint8Array[] = [];
-  for (let i = 0; i < count; i++) {
-    const block = await oaepDecryptTrace(
-      key,
-      ciphertexts[i],
-      oaepBlockLabel(i, count, ciphertexts[0]),
-    );
-    const last = i === count - 1;
-    const size = block.message.length;
-    if ((!last && size !== oaepMaxBytes) || (last && count > 1 && size === 0))
-      throw new Error(FAILED);
-    encoded.push(block.encoded);
-    pieces.push(block.message);
-  }
-  return { encoded, message: concat(...pieces) };
+  if (message.length > MAX_OAEP_BYTES)
+    throw new RangeError(`OAEP blocks accept at most ${MAX_OAEP_BYTES} bytes.`);
+  const blocks: Uint8Array[] = [];
+  for (let i = 0; i < oaepBlockCount(key, message.length); i++)
+    blocks.push(await oaepEncrypt(key, message.subarray(i * oaepMaxBytes, (i + 1) * oaepMaxBytes)));
+  return blocks;
 }

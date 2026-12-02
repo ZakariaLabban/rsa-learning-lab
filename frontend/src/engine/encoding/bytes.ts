@@ -2,6 +2,10 @@ import { i2osp } from '../math';
 
 export const utf8 = new TextEncoder();
 export function concat(...parts: Uint8Array[]): Uint8Array {
+  return concatAll(parts);
+}
+/** Like concat, for long lists: browsers limit how many arguments one call may take. */
+export function concatAll(parts: readonly Uint8Array[]): Uint8Array {
   const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;
   for (const part of parts) {

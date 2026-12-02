@@ -77,6 +77,6 @@ describe('empty textbook messages', () => {
 
   it('are not accepted as an answer', async () => {
     // a block that decrypts to nothing used to count as a result
-    await expect(openRaw('AAAA', [toy])).rejects.toThrow();
+    await expect(openRaw('AAAA', toy)).rejects.toThrow();
   });
 });

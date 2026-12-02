@@ -195,11 +195,12 @@ export const LESSON_GUIDES: Record<string, LessonGuideContent> = {
     ],
   },
   '/lecture/messages': {
-    purpose:
-      'Lock text or a file for someone, or open a message sent to you. You can also attach a signature.',
+    purpose: 'Encrypt or sign text or a file, and open and verify what others send you.',
     takeaway: 'You will send a message, receive one, and understand which key each action needs.',
     steps: [
-      tabs('Send locks a message for someone else. Receive opens a message sent to you.'),
+      tabs(
+        'Send encrypts a message, signs it, or both. Receive decrypts with the private key you choose, then verifies with the public key you choose.',
+      ),
       read(
         '[aria-label="Send a message"] select',
         'Choose who it is for',

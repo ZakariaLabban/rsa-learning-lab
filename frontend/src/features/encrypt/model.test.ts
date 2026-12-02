@@ -3,7 +3,7 @@ import references from '../../engine/__vectors__/reference-vectors.json';
 import { deriveKey } from '../../engine/math';
 import { fromBase64, packEnvelope, parseEnvelope, toBase64 } from '../../engine/encoding';
 import { Keyring, recipientFromEntry, type KeyEntry } from '../../keyring';
-import { MAX_OAEP_BLOCKS, MAX_TEXTBOOK_BLOCKS } from '../../engine/rsa';
+import { MAX_OAEP_BYTES, MAX_TEXTBOOK_BLOCKS } from '../../engine/rsa';
 import {
   decryptOwnRun,
   decryptReceived,
@@ -200,18 +200,23 @@ describe('hybrid and "Also sign as me" (#44)', () => {
 });
 
 describe('OAEP in blocks on the messages page', () => {
-  it('counts 190-byte blocks with a 2048-bit key and stops at the block limit', async () => {
+  it('counts 190-byte blocks with a 2048-bit key and stops at 100,000 bytes', async () => {
     const { alice } = await setup();
     const to = recipientFromEntry(alice);
     const blocks = { longMessages: true };
     const chunk = recipientLimits(to).caps.oaepMaxBytes;
     expect([alice.bits, chunk]).toEqual([2048, 190]);
-    const max = chunk * MAX_OAEP_BLOCKS;
+    const max = 100_000;
+    // the page and the engine agree
+    expect(HYBRID_TEXT_LIMIT).toBe(max);
+    // the engine leaves room for a signature: base64 text, header and 256 signature bytes
+    for (const room of [MAX_OAEP_BYTES, MAX_TEXTBOOK_BLOCKS])
+      expect(room).toBeGreaterThan((max * 4) / 3 + 1000);
     for (const [length, count] of [
       [0, 1],
       [chunk, 1],
       [chunk + 1, 2],
-      [max, MAX_OAEP_BLOCKS],
+      [max, 527],
     ]) {
       const c = textCapacity(to, 'oaep', 'x'.repeat(length), blocks);
       expect(c).toMatchObject({ length, blocks: count, max, problem: undefined });
@@ -221,7 +226,7 @@ describe('OAEP in blocks on the messages page', () => {
     }
     const over = textCapacity(to, 'oaep', 'x'.repeat(max + 1), blocks);
     expect(over.problem).toContain(`at most ${max} bytes`);
-    expect(over.problem).toContain('hybrid');
+    expect(over.problem).toContain('file encryption');
     // bytes, not characters: é is two bytes
     expect(textCapacity(to, 'oaep', 'é'.repeat(chunk), blocks)).toMatchObject({ blocks: 2 });
   });
@@ -250,20 +255,19 @@ describe('long textbook messages on the messages page', () => {
     expect(at.summary).toBe('100000 / 100000 bytes · 393 blocks of up to 255 bytes');
     const over = textCapacity(to, 'textbook', 'x'.repeat(HYBRID_TEXT_LIMIT + 1), long);
     expect(over.problem).toContain('at most 100000 bytes');
-    expect(over.problem).toContain('hybrid');
-    expect(over.problem).not.toContain('blocks of');
+    expect(over.problem).toContain('file encryption');
   });
-  it('a tiny teaching key stops at the block limit, one byte per block', async () => {
+  it('a tiny teaching key takes 100,000 bytes too, one byte per block', async () => {
     const kr = new Keyring(null);
     const toy = recipientFromEntry(await kr.addMine(deriveKey(61n, 53n, 17n), 'Toy'));
-    const ok = textCapacity(toy, 'textbook', 'x'.repeat(MAX_TEXTBOOK_BLOCKS), long);
+    const ok = textCapacity(toy, 'textbook', 'x'.repeat(HYBRID_TEXT_LIMIT), long);
     expect(ok).toMatchObject({
-      max: MAX_TEXTBOOK_BLOCKS,
-      blocks: MAX_TEXTBOOK_BLOCKS,
+      max: HYBRID_TEXT_LIMIT,
+      blocks: HYBRID_TEXT_LIMIT,
       problem: undefined,
     });
-    const over = textCapacity(toy, 'textbook', 'x'.repeat(MAX_TEXTBOOK_BLOCKS + 1), long);
-    expect(over.problem).toContain(`(${MAX_TEXTBOOK_BLOCKS} blocks of 1 byte)`);
+    const over = textCapacity(toy, 'textbook', 'x'.repeat(HYBRID_TEXT_LIMIT + 1), long);
+    expect(over.problem).toContain('at most 100000 bytes');
   });
   it('other pages keep the 1,000-byte textbook limit', async () => {
     const { alice } = await setup();

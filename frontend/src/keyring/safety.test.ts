@@ -305,27 +305,20 @@ describe('imported values', () => {
     const moved = [...parts];
     moved[3] = joined.subarray(0, -4).toString('base64url');
     moved[4] = joined.subarray(-4).toString('base64url');
-    await expect(openJwe(moved.join('.'), [big])).rejects.toThrow('changed or is incomplete');
+    await expect(openJwe(moved.join('.'), big)).rejects.toThrow('changed or is incomplete');
     parts[2] = parts[2].slice(0, 6);
-    await expect(openJwe(parts.join('.'), [big])).rejects.toThrow('changed or is incomplete');
+    await expect(openJwe(parts.join('.'), big)).rejects.toThrow('changed or is incomplete');
   });
 
   it('does not lose or guess textbook messages', async () => {
     await expect(sealRaw(big, Uint8Array.of(0, 65), 'textbook')).rejects.toThrow('zero byte');
-    // two small keys of the same width can both turn one ciphertext into text
+    // only the chosen key is used, even when another key of the same width would give text
     const small = [deriveKey(257n, 263n, 17n), deriveKey(269n, 271n, 7n)];
-    let ambiguous = 0;
     for (let code = 33; code < 127; code++) {
-      const sealed = await sealRaw(small[0], utf8.encode(String.fromCharCode(code)), 'textbook');
-      try {
-        const opened = await openRaw(sealed, small);
-        expect(opened.data).toEqual(utf8.encode(String.fromCharCode(code)));
-      } catch (error) {
-        expect(String(error)).toContain('More than one of your keys');
-        ambiguous++;
-      }
+      const letter = utf8.encode(String.fromCharCode(code));
+      const sealed = await sealRaw(small[0], letter, 'textbook');
+      expect((await openRaw(sealed, small[0])).data).toEqual(letter);
     }
-    expect(ambiguous).toBeGreaterThan(0);
   });
 });
 
@@ -385,10 +378,8 @@ describe('what a synced account is not allowed to decide', () => {
     const store = await open(memory(), ACCOUNT_KEY);
     const planted = await publicValue(crypto.randomUUID(), 'My key', second);
     await sync(store, [], [planted]);
-    const note = signatureNote(
-      { status: 'valid', sender: planted.fingerprint, name: 'My key' },
-      store.getState().entries,
-    );
+    const entry = store.getState().entries.find((e) => e.fingerprint === planted.fingerprint)!;
+    const note = signatureNote(true, entry);
     expect(note.tone).toBe('warn');
     expect(note.text).toContain('cannot confirm');
   });

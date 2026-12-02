@@ -3,7 +3,7 @@ import refs from '../../engine/__vectors__/reference-vectors.json';
 import { deriveKey } from '../../engine/math';
 import { Keyring } from '../../keyring';
 import { signingEntries } from '../encrypt/model';
-import { signatureNote, startingRecipient, startingSigner } from './people';
+import { signatureNote, startingRecipient, startingSigner, verifyingEntries } from './people';
 
 const keys = refs.keys.map((k) => deriveKey(BigInt(k.p), BigInt(k.q), BigInt(k.e)));
 
@@ -30,15 +30,15 @@ describe('who a message is for and from', () => {
     const ring = new Keyring(null);
     await ring.ready;
     const person = await ring.addContact(keys[0], 'Sami');
-    const valid = (sender: string) => ({ status: 'valid' as const, sender, name: 'x' });
-    const note = (sender: string) => signatureNote(valid(sender), ring.getState().entries);
-    expect(note(person.fingerprint)).toMatchObject({ tone: 'warn' });
-    expect(note(person.fingerprint).text).toContain('have not checked');
+    const note = (id: string, valid = true) => signatureNote(valid, ring.get(id)!);
+    expect(note(person.id)).toMatchObject({ tone: 'warn' });
+    expect(note(person.id).text).toContain('have not checked');
     ring.setVerified(person.id, true);
-    expect(note(person.fingerprint)).toMatchObject({ tone: 'good' });
-    expect(note(ring.get('demo-alice')!.fingerprint).text).toContain('practice key Alice');
+    expect(note(person.id)).toMatchObject({ tone: 'good' });
+    expect(note(person.id, false)).toMatchObject({ tone: 'bad' });
+    expect(note('demo-alice').text).toContain('practice key Alice');
     const mine = await ring.addMine(keys[1], 'Me');
-    expect(note(mine.fingerprint).text).toContain('your own key');
-    expect(signatureNote({ status: 'unsigned' }, []).tone).toBe('neutral');
+    expect(note(mine.id).text).toContain('your own key');
+    expect(verifyingEntries(ring.getState().entries).map((e) => e.id)).not.toContain('lecture');
   });
 });
