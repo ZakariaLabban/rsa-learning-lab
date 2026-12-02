@@ -335,7 +335,7 @@ for (const method of [/Hybrid/, /RSA with OAEP padding/, /Textbook RSA/])
     await page.getByLabel('Sign with the private key of').selectOption('demo-bob');
     await page.getByLabel(method).check();
     await page.getByLabel('Message to encrypt').fill('Signed by Bob · مرحبا');
-    await page.getByRole('button', { name: 'Encrypt message' }).click();
+    await page.getByRole('button', { name: 'Sign and encrypt message' }).click();
     await page.getByRole('button', { name: 'Try decrypting it →' }).click();
     await decrypt(page);
     await expect(page.locator('.recovered')).toHaveText('Signed by Bob · مرحبا');
@@ -926,7 +926,7 @@ test('receiving starts by making your key, then signs with it', async ({ page })
   await page.getByLabel('Encrypt and sign').check();
   const signAs = page.getByLabel('Sign with the private key of');
   await expect(signAs.locator('option:checked')).toContainText('Nour');
-  await page.getByRole('button', { name: 'Encrypt message' }).click();
+  await page.getByRole('button', { name: 'Sign and encrypt message' }).click();
   await page.getByRole('button', { name: 'Try decrypting it →' }).click();
   await decrypt(page);
   await verifyWith(page, await signAs.inputValue());

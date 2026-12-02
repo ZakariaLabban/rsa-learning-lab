@@ -140,6 +140,15 @@
   flex-shrink: 0;
   margin-top: 0.2rem;
 }
+.lecture .guide-question {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lecture .guide-question .guide-remember {
+  margin: 0.75rem 0;
+  font-size: 1rem;
+}
 /* stays at the bottom edge when the card has to scroll */
 .lecture .guide-actions {
   position: sticky;

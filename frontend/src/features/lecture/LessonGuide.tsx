@@ -13,6 +13,28 @@ function savedChoice(path: string) {
     return null;
   }
 }
+// asked once: should guides open by themselves? null means not asked yet
+type AutoGuide = 'yes' | 'no';
+export const AUTO_GUIDE_KEY = 'rsa-lab-guide.v1:auto';
+// keeps the answer when browser storage is blocked
+let answer: AutoGuide | null = null;
+function autoGuide(): AutoGuide | null {
+  try {
+    const saved = localStorage.getItem(AUTO_GUIDE_KEY);
+    if (saved === 'yes' || saved === 'no') return saved;
+  } catch {
+    /* use the answer from this visit */
+  }
+  return answer;
+}
+function saveAutoGuide(value: AutoGuide) {
+  answer = value;
+  try {
+    localStorage.setItem(AUTO_GUIDE_KEY, value);
+  } catch {
+    /* kept for this visit only */
+  }
+}
 function visibleTarget(selector: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(selector)].find(
     (element) =>
@@ -43,11 +65,12 @@ function Guide({
   slot: HTMLElement | null;
 }) {
   const lesson = LESSONS.find((item) => item.path === path)!;
-  const [stage, setStage] = useState<'intro' | number | null>(() =>
-    savedChoice(path) === 'hidden' ? null : 'intro',
-  );
-  // ticked from the start, so a skipped introduction does not keep coming back
-  const [hideNextTime, setHideNextTime] = useState(() => savedChoice(path) !== 'show');
+  const [stage, setStage] = useState<'ask' | 'intro' | number | null>(() => {
+    const auto = autoGuide();
+    if (auto === null) return 'ask';
+    return auto === 'yes' && savedChoice(path) !== 'hidden' ? 'intro' : null;
+  });
+  const [auto, setAuto] = useState(autoGuide);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [tried, setTried] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -58,10 +81,13 @@ function Guide({
   const target = useRef<HTMLElement | undefined>(undefined);
   const step = typeof stage === 'number' ? content.steps[stage] : null;
   const open = stage !== null;
+  const asking = stage === 'ask';
 
   function close() {
     try {
-      localStorage.setItem(guidePreferenceKey(path), hideNextTime ? 'hidden' : 'show');
+      // closing the question without an answer means no, so it is not asked again
+      if (stage === 'ask') saveAutoGuide(auto ?? 'no');
+      else localStorage.setItem(guidePreferenceKey(path), 'hidden');
     } catch {
       /* The guide still works without browser storage. */
     }
@@ -72,6 +98,12 @@ function Guide({
       scrollBeforeTour.current = null;
     }
     help.current?.focus({ preventScroll: true });
+  }
+  function answerQuestion() {
+    if (auto === 'yes') {
+      saveAutoGuide('yes');
+      move('intro');
+    } else close();
   }
   function move(nextStage: 'intro' | number) {
     if (stage === 'intro' && typeof nextStage === 'number')
@@ -188,7 +220,11 @@ function Guide({
             ref={help}
             type="button"
             className="lesson-guide-trigger"
-            onClick={() => move('intro')}
+            onClick={() => {
+              // the question may have been answered on another lesson or tab
+              setAuto(autoGuide());
+              move('intro');
+            }}
           >
             <CircleHelp size={16} aria-hidden="true" /> <span>Page guide</span>
           </button>,
@@ -237,13 +273,35 @@ function Guide({
           <p className="guide-eyebrow">
             {step
               ? `QUICK TOUR · ${Number(stage) + 1} / ${content.steps.length}`
-              : 'BEFORE YOU BEGIN'}
+              : asking
+                ? 'WELCOME'
+                : 'BEFORE YOU BEGIN'}
           </p>
           <h2 ref={title} id="lesson-guide-title" tabIndex={-1}>
-            {step?.title ?? lesson.title}
+            {asking ? 'Do you want to see page guides?' : (step?.title ?? lesson.title)}
           </h2>
-          <p id="lesson-guide-description">{step?.text ?? content.purpose}</p>
-          {!step && (
+          <p id="lesson-guide-description">
+            {asking
+              ? 'A guide explains a page the first time you open it. You can always open one yourself with “Page guide” at the top.'
+              : (step?.text ?? content.purpose)}
+          </p>
+          {asking && (
+            <fieldset className="guide-question">
+              <legend className="visually">Show page guides?</legend>
+              {(['yes', 'no'] as const).map((value) => (
+                <label key={value} className="guide-remember">
+                  <input
+                    type="radio"
+                    name="auto-guide"
+                    checked={auto === value}
+                    onChange={() => setAuto(value)}
+                  />{' '}
+                  {value === 'yes' ? 'Yes, show me the guides' : 'No, don’t show them'}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {!step && !asking && (
             <div className="guide-takeaway">
               <strong>What you will learn</strong>
               <p>{content.takeaway}</p>
@@ -272,20 +330,26 @@ function Guide({
               <small>You are using the real lesson. This is optional.</small>
             </div>
           )}
-          {!step && (
+          {!step && !asking && (
             <label className="guide-remember">
               <input
                 type="checkbox"
-                checked={hideNextTime}
-                onChange={(event) => setHideNextTime(event.target.checked)}
+                checked={auto === 'yes'}
+                onChange={(event) => {
+                  const value = event.target.checked ? 'yes' : 'no';
+                  setAuto(value);
+                  saveAutoGuide(value);
+                }}
               />{' '}
-              Don’t open automatically for this lesson
+              Show guides automatically on new pages
             </label>
           )}
           <div className="guide-actions">
-            <button type="button" className="quiet" onClick={close}>
-              {step ? 'End tour' : 'Skip for now'}
-            </button>
+            {!asking && (
+              <button type="button" className="quiet" onClick={close}>
+                {step ? 'End tour' : 'Skip for now'}
+              </button>
+            )}
             {typeof stage === 'number' && stage > 0 && (
               <button type="button" onClick={() => move(stage - 1)}>
                 Back
@@ -294,25 +358,31 @@ function Guide({
             <button
               type="button"
               className="primary"
+              disabled={asking && auto === null}
               onClick={() => {
-                if (stage === 'intro') move(0);
+                if (asking) answerQuestion();
+                else if (stage === 'intro') move(0);
                 else if (typeof stage === 'number' && stage < content.steps.length - 1)
                   move(stage + 1);
                 else close();
               }}
             >
-              {!step
-                ? 'Show me how to use this page →'
-                : stage === content.steps.length - 1
-                  ? 'Finish & explore'
-                  : 'Next →'}
+              {asking
+                ? 'Continue'
+                : !step
+                  ? 'Show me how to use this page →'
+                  : stage === content.steps.length - 1
+                    ? 'Finish & explore'
+                    : 'Next →'}
             </button>
           </div>
-          <p className="guide-footnote">
-            {step
-              ? 'The tour moves only when you choose. Press Esc to leave.'
-              : 'No account needed. You can reopen this with Page guide.'}
-          </p>
+          {!asking && (
+            <p className="guide-footnote">
+              {step
+                ? 'The tour moves only when you choose. Press Esc to leave.'
+                : 'No account needed. You can reopen this with Page guide.'}
+            </p>
+          )}
         </section>
       </dialog>
     </>
