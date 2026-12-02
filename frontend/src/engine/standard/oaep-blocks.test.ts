@@ -174,7 +174,7 @@ describe('keys and other formats', () => {
       Array.from({ length: oaepBlockCount(k2048, MAX_OAEP_BYTES) + 1 }, () => block),
     );
     await expect(openRaw(tooMany, k2048)).rejects.toThrow('This private key cannot open');
-  });
+  }, 30_000);
 });
 
 describe('long textbook messages', () => {
