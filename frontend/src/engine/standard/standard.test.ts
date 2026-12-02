@@ -15,10 +15,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import refs from '../__vectors__/reference-vectors.json';
 import { deriveKey, type PrivateKey } from '../math';
-import { fingerprint, utf8 } from '../encoding';
+import { utf8 } from '../encoding';
 import { teachingKey } from '../keys/keygen';
 import { parseKeyFile } from '../../keyring/files';
-import { openJwe, sealJwe } from './jose';
+import { openJwe, sealJwe, verifyJws } from './jose';
 import { parsePem, privatePem, publicPem } from './pem';
 import { openRaw, sealRaw } from './raw';
 
@@ -30,12 +30,6 @@ const nodePrivate = (key: PrivateKey) => createPrivateKey(privatePem(key));
 const nodePublic = (key: PrivateKey) => createPublicKey(publicPem(key));
 const OAEP = { padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' };
 const PSS = { padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 };
-const sender = async (key: PrivateKey, name: string) => ({
-  key: { n: key.n, e: key.e },
-  name,
-  fingerprint: await fingerprint(key),
-});
-
 describe('PEM keys', () => {
   it.each([
     [17n, 11n, 7n],
@@ -109,7 +103,7 @@ describe('base64 ciphertext', () => {
       external.toString('base64').replace(/(.{64})/g, '$1\n'),
       external.toString('hex'),
     ]) {
-      const opened = await openRaw(form, [bob, alice]);
+      const opened = await openRaw(form, alice);
       expect([opened.mode, text(opened.data)]).toEqual(['oaep', 'standard OAEP ✓']);
     }
   });
@@ -119,16 +113,16 @@ describe('base64 ciphertext', () => {
     expect(privateDecrypt(raw, ours).toString('utf8').replace(/\0/g, '')).toBe('plain');
     const long = 'many blocks of textbook text. '.repeat(30);
     const sealed = await sealRaw(alice, utf8.encode(long), 'textbook');
-    const opened = await openRaw(sealed, [bob, alice]);
+    const opened = await openRaw(sealed, alice);
     expect([opened.mode, text(opened.data)]).toEqual(['textbook', long]);
   });
   it('does not invent an answer with the wrong key or damaged text', async () => {
     for (const mode of ['oaep', 'textbook'] as const) {
       const sealed = await sealRaw(alice, utf8.encode('secret'), mode);
-      await expect(openRaw(sealed, [bob])).rejects.toThrow('None of your private keys');
+      await expect(openRaw(sealed, bob)).rejects.toThrow('This private key cannot open');
     }
-    await expect(openRaw('', [alice])).rejects.toThrow('Paste');
-    await expect(openRaw('not base64 !!', [alice])).rejects.toThrow('complete');
+    await expect(openRaw('', alice)).rejects.toThrow('Paste');
+    await expect(openRaw('not base64 !!', alice)).rejects.toThrow('complete');
   });
 });
 
@@ -186,10 +180,10 @@ describe('JWE and JWS', () => {
         Buffer.from(s, 'base64url'),
       ),
     ).toBe(true);
-    const opened = await openJwe(token, [alice], [await sender(bob, 'Bob')]);
-    expect(opened.signature).toMatchObject({ status: 'valid', name: 'Bob' });
+    const opened = await openJwe(token, alice);
+    expect(await verifyJws(opened.signed!, bob)).toBe(true);
+    expect(await verifyJws(opened.signed!, alice)).toBe(false);
     expect([text(opened.data), opened.filename]).toEqual(['signed', 'note.txt']);
-    expect((await openJwe(token, [alice])).signature.status).toBe('unknown-sender');
   });
   it('opens messages made elsewhere', async () => {
     const plain = independentSeal(
@@ -197,9 +191,9 @@ describe('JWE and JWS', () => {
       Buffer.from('from another tool'),
       alice,
     );
-    const opened = await openJwe(plain, [bob, alice]);
+    const opened = await openJwe(plain, alice);
     expect(text(opened.data)).toBe('from another tool');
-    expect(opened.signature.status).toBe('unsigned');
+    expect(opened.signed).toBeUndefined();
     // signed elsewhere, without saying who signed
     const input = `${b64u('{"alg":"PS256"}')}.${b64u('who am i')}`;
     const jws = `${input}.${b64u(sign('sha256', Buffer.from(input), { key: nodePrivate(bob), ...PSS }))}`;
@@ -208,20 +202,21 @@ describe('JWE and JWS', () => {
       Buffer.from(jws),
       alice,
     );
-    const signed = await openJwe(wrapped, [alice], [await sender(bob, 'Bob')]);
-    expect(signed.signature).toMatchObject({ status: 'valid', name: 'Bob' });
+    const signed = await openJwe(wrapped, alice);
+    expect(text(signed.data)).toBe('who am i');
+    expect(await verifyJws(signed.signed!, bob)).toBe(true);
   });
   it('rejects changes, wrong keys and other algorithms', async () => {
     const token = await sealJwe(alice, { data: utf8.encode('careful'), type: 'text/plain' });
-    await expect(openJwe(token, [bob])).rejects.toThrow('None of your private keys');
+    await expect(openJwe(token, bob)).rejects.toThrow('This private key cannot open');
     const parts = token.split('.');
     for (const index of [3, 4]) {
       const changed = [...parts];
       changed[index] = (changed[index][0] === 'A' ? 'B' : 'A') + changed[index].slice(1);
-      await expect(openJwe(changed.join('.'), [alice])).rejects.toThrow('changed');
+      await expect(openJwe(changed.join('.'), alice)).rejects.toThrow('changed');
     }
-    await expect(openJwe(parts.slice(0, 4).join('.'), [alice])).rejects.toThrow('complete');
+    await expect(openJwe(parts.slice(0, 4).join('.'), alice)).rejects.toThrow('complete');
     const other = independentSeal({ alg: 'RSA-OAEP', enc: 'A256GCM' }, Buffer.from('x'), alice);
-    await expect(openJwe(other, [alice])).rejects.toThrow('RSA-OAEP-256');
+    await expect(openJwe(other, alice)).rejects.toThrow('RSA-OAEP-256');
   });
 });

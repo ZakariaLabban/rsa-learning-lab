@@ -169,7 +169,8 @@ export function SignaturesPage() {
           This is a “textbook” signature with small numbers, so you can follow every step. Real
           systems sign a <b>hash</b> of the message (so any length works) and add padding (RSA-PSS).
           You can try that with 1024-bit and 2048-bit keys on the{' '}
-          <Link to="/lecture/messages">Messages</Link> page by choosing “Also sign”.
+          <Link to="/lecture/messages">Messages</Link> page by choosing “Sign only” or “Encrypt and
+          sign”.
         </p>
       </Collapse>
     </LessonArticle>

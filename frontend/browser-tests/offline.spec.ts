@@ -137,6 +137,7 @@ test('after the first visit, deep links reload offline and keygen/encrypt/decryp
   await page.getByLabel('Message to encrypt').fill('Offline message');
   await page.getByRole('button', { name: 'Encrypt message', exact: true }).click();
   await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+  await page.getByLabel('Decrypt with the private key of').selectOption('demo-alice');
   await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
   await expect(page.locator('.recovered')).toHaveText('Offline message');
 

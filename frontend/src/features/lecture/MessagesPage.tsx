@@ -1,10 +1,10 @@
 import { LessonArticle, withPowers } from './parts';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useBrowserSession } from '../../app/useBrowserSession';
 import { downloadBlob } from '../../components/download';
 import { utf8 } from '../../engine/encoding';
-import { capabilities, type SignatureResult } from '../../engine/rsa';
+import { capabilities } from '../../engine/rsa';
 import {
   fileSlug,
   isChecked,
@@ -16,16 +16,29 @@ import {
 } from '../../keyring';
 import { AccountCopy, useAccountCopies, type AccountCopies } from './AccountCopy';
 import {
-  knownSenders,
+  HYBRID_TEXT_LIMIT,
   recipientLimits,
   signingEntries,
   textCapacity,
   type PaddingMode,
 } from '../encrypt/model';
-import { looksLikeJwe, rawBytes } from '../../engine/standard';
+import { looksLikeJwe, looksLikeJws, rawBytes } from '../../engine/standard';
 import { messageJob } from '../messages/client';
-import { FORMAT_NAMES, TEXT_TYPE, type MessageFormat, type Opened } from '../messages/model';
-import { isPractice, signatureNote, startingRecipient, startingSigner } from '../messages/people';
+import {
+  FORMAT_NAMES,
+  TEXT_TYPE,
+  type MessageFormat,
+  type Opened,
+  type SignedPart,
+} from '../messages/model';
+import {
+  isPractice,
+  signatureNote,
+  startingRecipient,
+  startingSigner,
+  verifyingEntries,
+  type SignatureNote,
+} from '../messages/people';
 import { checkFileSize, downloadName } from '../files/model';
 import { AddPerson, KeyMade, MakeMyKey, SharePanel } from './keyParts';
 import {
@@ -58,6 +71,25 @@ const METHODS: { id: PaddingMode; label: string; text: string }[] = [
   },
 ];
 
+type Action = 'encrypt' | 'both' | 'sign';
+const ACTIONS: { id: Action; label: string; text: string }[] = [
+  {
+    id: 'encrypt',
+    label: 'Encrypt',
+    text: 'Only the receiver can read it. It does not show who sent it.',
+  },
+  {
+    id: 'both',
+    label: 'Encrypt and sign',
+    text: 'Only the receiver can read it, and the signature shows who sent it. It is signed with your private key first, then encrypted with the receiver’s public key.',
+  },
+  {
+    id: 'sign',
+    label: 'Sign only',
+    text: 'Not secret: anyone can read it. The signature shows who sent it and that it was not changed.',
+  },
+];
+
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 const size = (bytes: number) => `${bytes.toLocaleString()} ${bytes === 1 ? 'byte' : 'bytes'}`;
 
@@ -74,7 +106,8 @@ const save = (content: BlobPart, type: string, name: string) =>
 type Result = {
   text: string;
   format: MessageFormat;
-  recipient: Recipient;
+  // nobody in particular when it is only signed
+  recipient: Recipient | null;
   signerName?: string;
   // set when a file was encrypted
   file?: { name: string; size: number };
@@ -83,33 +116,43 @@ type Result = {
 };
 
 function savedName({ format, file }: Result) {
-  if (format !== 'jwe') return 'message.txt';
+  if (format === 'oaep' || format === 'textbook') return 'message.txt';
   // keep the command simple: no spaces or odd characters in the name
-  if (!file) return 'message.jwe';
+  if (!file) return `message.${format}`;
   const dot = file.name.lastIndexOf('.');
-  return `${fileSlug(dot > 0 ? file.name.slice(0, dot) : file.name)}.jwe`;
+  return `${fileSlug(dot > 0 ? file.name.slice(0, dot) : file.name)}.${format}`;
 }
 
 // how many RSA blocks a base64 result holds
 const oaepBlocks = (result: Result) =>
-  rawBytes(result.text).length / capabilities(result.recipient.key).width;
+  rawBytes(result.text).length / capabilities(result.recipient!.key).width;
 
 function WhatHappened({ result }: { result: Result }) {
-  const who = result.recipient.label;
+  const who = result.recipient?.label;
   return (
     <Collapse title="What just happened?">
       <ol className="lines">
-        {result.format === 'jwe' ? (
+        {result.signerName && (
           <>
-            {result.signerName && (
-              <li>
-                It was signed with the private key of {result.signerName} (RSA-PSS, “PS256”). The
-                signature does not say who the message is for, so a receiver could pass it on.
-              </li>
-            )}
+            <li>
+              The {result.file ? 'file' : 'message'} was hashed with SHA-256 and signed with the
+              private key of {result.signerName} (RSA-PSS).
+            </li>
+            <li>
+              The {result.file ? 'file' : 'message'} and its signature were joined into one text.
+            </li>
+          </>
+        )}
+        {result.format === 'jws' ? null : result.format === 'jwe' ? (
+          <>
             <li>A fresh random AES-256 key was made.</li>
             <li>
-              AES-GCM locked the {result.file ? `${size(result.file.size)} of the file` : 'message'}
+              AES-GCM locked the{' '}
+              {result.signerName
+                ? 'signed text'
+                : result.file
+                  ? `${size(result.file.size)} of the file`
+                  : 'message'}
               .
             </li>
             <li>RSA-OAEP locked the AES key with {who}’s public key.</li>
@@ -122,7 +165,7 @@ function WhatHappened({ result }: { result: Result }) {
             <li>
               {result.format === 'oaep'
                 ? oaepBlocks(result) > 1
-                  ? `The message was cut into ${oaepBlocks(result)} blocks of up to ${capabilities(result.recipient.key).oaepMaxBytes} bytes, and random OAEP padding was added to each. Each block’s padding also records its place, so a moved or missing block is caught.`
+                  ? `The ${result.signerName ? 'signed text' : 'message'} was cut into ${oaepBlocks(result)} blocks of up to ${capabilities(result.recipient!.key).oaepMaxBytes} bytes, and random OAEP padding was added to each.`
                   : 'Random OAEP padding was added to the message.'
                 : 'The message was cut into blocks, each smaller than n.'}
             </li>
@@ -198,7 +241,9 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
   const [text, setText] = useState('Some things are worth keeping between us.');
   const [file, setFile] = useState<File | null>(null);
   const [method, setMethod] = useState<PaddingMode>('hybrid');
-  const [signing, setSigning] = useState(false);
+  const [action, setAction] = useState<Action>('encrypt');
+  const encrypting = action !== 'sign',
+    signing = action !== 'encrypt';
   const signers = signingEntries(keys.entries);
   const [signerId, setSignerId] = useState('');
   const signer = signing
@@ -208,36 +253,53 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
     [error, setError] = useState(''),
     [result, setResult] = useState<Result | null>(null);
   const limits = recipient ? recipientLimits(recipient) : null;
-  const effective: PaddingMode = kind === 'file' || signer ? 'hybrid' : method;
+  const effective: PaddingMode = kind === 'file' ? 'hybrid' : method;
+  const length = utf8.encode(text).length;
+  const signCapacity = {
+    length,
+    max: HYBRID_TEXT_LIMIT,
+    blocks: 1,
+    problem:
+      length > HYBRID_TEXT_LIMIT
+        ? `This page signs at most ${HYBRID_TEXT_LIMIT} bytes of text; yours is ${length}. Sign it as a file instead.`
+        : undefined,
+  };
   const capacity =
-    recipient && kind === 'text'
-      ? textCapacity(recipient, effective, text, { longMessages: true })
-      : null;
+    kind === 'file'
+      ? null
+      : !encrypting
+        ? signCapacity
+        : recipient
+          ? textCapacity(recipient, effective, text, { longMessages: true })
+          : null;
   const inputs = [
-    selected,
-    recipient?.fingerprint,
+    action,
+    encrypting && selected,
+    encrypting && recipient?.fingerprint,
     kind,
     kind === 'text' ? text : file,
-    effective,
+    encrypting && effective,
     signer?.id,
   ];
   const current = result?.inputs.every((value, index) => value === inputs[index]) ? result : null;
   // decrypting here only works when this browser holds the receiver's private key
-  const canOpen = keys.entries.some(
-    (entry) => entry.privateKey && entry.fingerprint === current?.recipient.fingerprint,
-  );
+  const canOpen =
+    current?.format === 'jws' ||
+    keys.entries.some(
+      (entry) => entry.privateKey && entry.fingerprint === current?.recipient?.fingerprint,
+    );
   // say up front when this key cannot be used
   let keyProblem: string | undefined;
-  if (recipient && limits) {
+  if (encrypting && recipient && limits) {
     if (kind === 'text' && !limits.textAllowed)
       keyProblem = `This key is too small for messages: n = ${recipient.key.n} is below 256, and one byte can be up to 255. Choose a bigger key, or try numbers this small on the RSA by hand page.`;
     else if (effective === 'hybrid' && limits.hybridProblem)
-      keyProblem = `${limits.hybridProblem} Choose a bigger key${kind === 'text' && !signer ? ', or textbook RSA in the options' : ''}.`;
+      keyProblem = `${limits.hybridProblem} Choose a bigger key${kind === 'text' ? ', or textbook RSA in the options' : ''}.`;
     else if (effective === 'oaep') keyProblem = limits.oaepProblem;
   }
 
   async function go() {
-    if (!recipient) return;
+    if (encrypting && !recipient) return;
     setBusy(true);
     setError('');
     setResult(null);
@@ -251,19 +313,26 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
           throw new Error('The file could not be read. If it changed or moved, choose it again.');
         });
       const data = kind === 'file' ? new Uint8Array(await readFile()) : utf8.encode(text);
-      const sealed = await messageJob({
-        type: 'seal',
-        method: effective,
-        key: recipient.key,
+      const content = {
         data,
         mime: kind === 'file' ? file!.type || 'application/octet-stream' : TEXT_TYPE,
         ...(kind === 'file' ? { filename: file!.name } : {}),
-        signer: signer?.privateKey,
-      });
+      };
+      const sealed = await messageJob(
+        encrypting
+          ? {
+              type: 'seal',
+              method: effective,
+              key: recipient!.key,
+              signer: signer?.privateKey,
+              ...content,
+            }
+          : { type: 'sign', signer: signer!.privateKey!, ...content },
+      );
       setResult({
         text: sealed.text,
         format: sealed.format,
-        recipient,
+        recipient: encrypting ? recipient : null,
         inputs,
         ...(signer ? { signerName: signer.name } : {}),
         ...(kind === 'file' ? { file: { name: downloadName(file!.name), size: data.length } } : {}),
@@ -277,84 +346,114 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
 
   return (
     <section aria-label="Send a message">
-      <Task number={1} title="Receiver">
-        <div className="recipient-picker">
-          <label htmlFor="recipient">Who is it for?</label>
-          <select
-            id="recipient"
-            value={selected}
-            onChange={(event) => setPicked(event.target.value)}
-          >
-            <option value="">Choose a person…</option>
-            {people.length > 0 && (
-              <optgroup label="People you saved">
-                {people.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name} · {entry.bits}-bit{isChecked(entry) ? '' : ' · not checked'}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <option value={ADD}>+ Add a new person…</option>
-            {pasted && <option value={ONCE}>{pasted.label} (used once)</option>}
-            <optgroup label="Practice keys (not secret)">
-              {practice.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name} · {entry.bits}-bit
-                </option>
-              ))}
-            </optgroup>
-            {mine.length > 0 && (
-              <optgroup label="My own keys">
-                {mine.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name} · {entry.bits}-bit
-                    {entry.privateKey ? '' : ' · not confirmed here'}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          {chosenEntry && isPractice(chosenEntry) && (
-            <p className="practice-warning">
-              <b>For practice only:</b> this key is built into the app and its private key is
-              public, so anyone can open what you lock with it. Use your own key for real messages.
-            </p>
-          )}
-          {chosenEntry?.source === 'mine' && !chosenEntry.privateKey && (
-            <small>
-              This device does not hold the private key for this entry, so it cannot confirm that it
-              is yours.
-            </small>
-          )}
-          {chosenEntry?.source === 'contact' && !isChecked(chosenEntry) && (
-            <small>
-              You have not checked that this key is really theirs. Compare fingerprints under
-              “Keys”.
-            </small>
-          )}
-        </div>
-        {selected === ADD && (
-          <div className="inline-panel framed">
-            <AddPerson
-              id="new"
-              stay
-              onAdded={(entry) => setPicked(entry.id)}
-              onOnce={(value) => {
-                setPasted(value);
-                setPicked(ONCE);
-              }}
-            />
+      <Task number={1} title="What to do">
+        <fieldset className="methods">
+          <legend className="visually">What to do with the message</legend>
+          <div className="method-picks">
+            {ACTIONS.map((item) => (
+              <label key={item.id} className={`method${action === item.id ? ' picked' : ''}`}>
+                <input
+                  type="radio"
+                  name="action"
+                  checked={action === item.id}
+                  disabled={item.id !== 'encrypt' && signers.length === 0}
+                  onChange={() => setAction(item.id)}
+                  aria-describedby="action-note"
+                />
+                <b>{item.label}</b>
+              </label>
+            ))}
           </div>
-        )}
-        {keyProblem && (
-          <p className="error" role="alert">
-            {keyProblem}
+          <p className="method-note" id="action-note" aria-live="polite">
+            {ACTIONS.find((item) => item.id === action)!.text}
           </p>
+        </fieldset>
+        {signers.length === 0 && (
+          <p className="note">Signing needs a 1024 or 2048-bit key with a private part.</p>
         )}
       </Task>
 
-      <Task number={2} title="Message">
+      {encrypting && (
+        <Task number={2} title="Receiver">
+          <div className="recipient-picker">
+            <label htmlFor="recipient">Who is it for?</label>
+            <select
+              id="recipient"
+              value={selected}
+              onChange={(event) => setPicked(event.target.value)}
+            >
+              <option value="">Choose a person…</option>
+              {people.length > 0 && (
+                <optgroup label="People you saved">
+                  {people.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name} · {entry.bits}-bit{isChecked(entry) ? '' : ' · not checked'}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value={ADD}>+ Add a new person…</option>
+              {pasted && <option value={ONCE}>{pasted.label} (used once)</option>}
+              <optgroup label="Practice keys (not secret)">
+                {practice.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} · {entry.bits}-bit
+                  </option>
+                ))}
+              </optgroup>
+              {mine.length > 0 && (
+                <optgroup label="My own keys">
+                  {mine.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name} · {entry.bits}-bit
+                      {entry.privateKey ? '' : ' · not confirmed here'}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            {chosenEntry && isPractice(chosenEntry) && (
+              <p className="practice-warning">
+                <b>For practice only:</b> this key is built into the app and its private key is
+                public, so anyone can open what you lock with it. Use your own key for real
+                messages.
+              </p>
+            )}
+            {chosenEntry?.source === 'mine' && !chosenEntry.privateKey && (
+              <small>
+                This device does not hold the private key for this entry, so it cannot confirm that
+                it is yours.
+              </small>
+            )}
+            {chosenEntry?.source === 'contact' && !isChecked(chosenEntry) && (
+              <small>
+                You have not checked that this key is really theirs. Compare fingerprints under
+                “Keys”.
+              </small>
+            )}
+          </div>
+          {selected === ADD && (
+            <div className="inline-panel framed">
+              <AddPerson
+                id="new"
+                stay
+                onAdded={(entry) => setPicked(entry.id)}
+                onOnce={(value) => {
+                  setPasted(value);
+                  setPicked(ONCE);
+                }}
+              />
+            </div>
+          )}
+          {keyProblem && (
+            <p className="error" role="alert">
+              {keyProblem}
+            </p>
+          )}
+        </Task>
+      )}
+
+      <Task number={encrypting ? 3 : 2} title="Message">
         <TabList
           id="send"
           label="What to send"
@@ -373,7 +472,7 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
         <TabPanel id="send" value={kind}>
           {kind === 'text' ? (
             <div className="field">
-              <label htmlFor="msg-text">Message to encrypt</label>
+              <label htmlFor="msg-text">Message to {encrypting ? 'encrypt' : 'sign'}</label>
               <textarea
                 id="msg-text"
                 rows={4}
@@ -383,7 +482,9 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
               {capacity && !keyProblem && (
                 <small>
                   {capacity.length.toLocaleString()} of {capacity.max.toLocaleString()} bytes
-                  {effective !== 'hybrid' &&
+                  {encrypting &&
+                    !signing &&
+                    effective !== 'hybrid' &&
                     capacity.blocks > 1 &&
                     ` · ${capacity.blocks.toLocaleString()} blocks`}
                 </small>
@@ -396,7 +497,9 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
             </div>
           ) : (
             <div className="field">
-              <label htmlFor="msg-file">File to encrypt (up to 25 MiB)</label>
+              <label htmlFor="msg-file">
+                File to {encrypting ? 'encrypt' : 'sign'} (up to 25 MiB)
+              </label>
               <input
                 id="msg-file"
                 type="file"
@@ -412,19 +515,19 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
         </TabPanel>
       </Task>
 
-      <Task number={3} title="Lock it">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={signing}
-            disabled={signers.length === 0}
-            onChange={(event) => setSigning(event.target.checked)}
-          />{' '}
-          Also sign it, so the receiver knows it is from me
-        </label>
+      <Task
+        number={encrypting ? 4 : 3}
+        title={
+          action === 'encrypt'
+            ? 'Encrypt it'
+            : action === 'sign'
+              ? 'Sign it'
+              : 'Sign and encrypt it'
+        }
+      >
         {signing && (
           <div className="field">
-            <label htmlFor="signer">Sign as</label>
+            <label htmlFor="signer">Sign with the private key of</label>
             <select
               id="signer"
               value={signer?.id ?? ''}
@@ -436,17 +539,15 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
                 </option>
               ))}
             </select>
-            <small>
-              {signer && isPractice(signer)
-                ? 'A practice signature: this key is public, so it does not show the message is from you. Make your own key under “Receive”.'
-                : 'Signing uses the hybrid method.'}
-            </small>
+            {signer && isPractice(signer) && (
+              <small>
+                A practice signature: this key is public, so it does not show the message is from
+                you. Make your own key under “Receive”.
+              </small>
+            )}
           </div>
         )}
-        {signers.length === 0 && (
-          <p className="note">Signing needs a 1024 or 2048-bit key with a private part.</p>
-        )}
-        {kind === 'file' ? (
+        {!encrypting ? null : kind === 'file' ? (
           <p className="note">
             Files always use the hybrid method: AES for the data, RSA for the AES key.
           </p>
@@ -460,7 +561,6 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
                     type="radio"
                     name="method"
                     checked={effective === item.id}
-                    disabled={Boolean(signer) && item.id !== 'hybrid'}
                     onChange={() => setMethod(item.id)}
                     aria-describedby="method-note"
                   />
@@ -478,12 +578,21 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
           <button
             type="button"
             className="primary big"
-            disabled={busy || !recipient || Boolean(keyProblem) || Boolean(capacity?.problem)}
+            disabled={
+              busy ||
+              (encrypting ? !recipient : !signer) ||
+              Boolean(keyProblem) ||
+              Boolean(capacity?.problem)
+            }
             onClick={() => void go()}
           >
-            {busy ? 'Encrypting…' : kind === 'file' ? 'Encrypt file' : 'Encrypt message'}
+            {busy
+              ? encrypting
+                ? 'Encrypting…'
+                : 'Signing…'
+              : `${encrypting ? 'Encrypt' : 'Sign'} ${kind === 'file' ? 'file' : 'message'}`}
           </button>
-          {!recipient && <span className="note">First choose who it is for.</span>}
+          {encrypting && !recipient && <span className="note">First choose who it is for.</span>}
         </div>
         {error && (
           <p className="error" role="alert">
@@ -494,10 +603,20 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
       {current && (
         <div className="result" role="status">
           <p>
-            <strong>Locked.</strong> Send this whole text to {current.recipient.label}. Only{' '}
-            {current.recipient.label}’s private key can open it.
+            {current.recipient ? (
+              <>
+                <strong>{current.signerName ? 'Signed and locked.' : 'Locked.'}</strong> Send this
+                whole text to {current.recipient.label}. Only {current.recipient.label}’s private
+                key can open it.
+              </>
+            ) : (
+              <>
+                <strong>Signed, not encrypted.</strong> Anyone can read this, and anyone with{' '}
+                {current.signerName}’s public key can check the signature.
+              </>
+            )}
           </p>
-          {(current.recipient.source === 'demo' || current.recipient.source === 'lecture') && (
+          {current.recipient && isPractice(current.recipient) && (
             <p className="note">
               Practice only: that private key is built into this app, so anyone can open this.
             </p>
@@ -506,12 +625,18 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
           {current.text.length > LONG_TEXT ? (
             <p className="note" id="envelope-long">
               The result is {current.text.length.toLocaleString()} characters, too long to show
-              here. Download it{canOpen ? ', or try decrypting it' : ''}.
+              here. Download it
+              {canOpen
+                ? current.recipient
+                  ? ', or try decrypting it'
+                  : ', or try verifying it'
+                : ''}
+              .
             </p>
           ) : (
             <>
               <label className="visually" htmlFor="envelope-out">
-                Encrypted result
+                {current.recipient ? 'Encrypted result' : 'Signed result'}
               </label>
               <textarea
                 id="envelope-out"
@@ -535,7 +660,7 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
             </button>
             {canOpen && (
               <button type="button" onClick={() => onDecrypt(current.text)}>
-                Try decrypting it →
+                {current.recipient ? 'Try decrypting it →' : 'Try verifying it →'}
               </button>
             )}
           </div>
@@ -546,23 +671,94 @@ function Send({ onDecrypt }: { onDecrypt: (text: string) => void }) {
   );
 }
 
-function SignatureLine({
-  format,
-  signature,
-}: {
-  format: MessageFormat;
-  signature: SignatureResult;
-}) {
+// the second step: check the signature with a public key the reader chooses
+function VerifySignature({ signed }: { signed: SignedPart }) {
   const keys = useKeyring();
-  if (format !== 'jwe')
-    return (
-      <p className="sigline neutral">
-        No signature to check: this method cannot carry one, so nothing here proves who sent it. To
-        prove the sender, encrypt with the hybrid method and choose “Also sign”.
+  const [senderId, setSenderId] = useState('');
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [note, setNote] = useState<SignatureNote | null>(null);
+  const usable = verifyingEntries(keys.entries);
+  const sender = usable.find((entry) => entry.id === senderId);
+  const groups: [string, KeyEntry[]][] = [
+    ['People you saved', usable.filter((entry) => entry.source === 'contact')],
+    ['Practice keys (not secret)', usable.filter(isPractice)],
+    ['My own keys', usable.filter((entry) => entry.source === 'mine')],
+  ];
+  const choose = (id: string) => {
+    setSenderId(id);
+    setNote(null);
+    setError('');
+  };
+
+  async function go() {
+    if (!sender) return;
+    setBusy(true);
+    setError('');
+    setNote(null);
+    try {
+      const { valid } = await messageJob({
+        type: 'verify',
+        signed,
+        sender: { fingerprint: sender.fingerprint, key: sender.key, name: sender.name },
+      });
+      setNote(signatureNote(valid, sender));
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <p>
+        This message is signed. Choose the public key of the person who should have sent it, then
+        check the signature.
       </p>
-    );
-  const { tone, text } = signatureNote(signature, keys.entries);
-  return <p className={`sigline ${tone}`}>{text}</p>;
+      <div className="field">
+        <label htmlFor="verify-key">Verify with the public key of</label>
+        <select
+          id="verify-key"
+          value={senderId}
+          disabled={busy}
+          onChange={(event) => choose(event.target.value)}
+        >
+          <option value="">Choose a public key…</option>
+          {groups
+            .filter(([, entries]) => entries.length > 0)
+            .map(([name, entries]) => (
+              <optgroup key={name} label={name}>
+                {entries.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} · {entry.bits}-bit
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+        </select>
+      </div>
+      <Collapse title="Add the sender" lazy>
+        <AddPerson id="sender" stay onAdded={(entry) => choose(entry.id)} />
+      </Collapse>
+      <div className="controls">
+        <button
+          type="button"
+          className="primary big"
+          disabled={busy || !sender}
+          onClick={() => void go()}
+        >
+          {busy ? 'Verifying…' : 'Verify signature'}
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div role="status">{note && <p className={`sigline ${note.tone}`}>{note.text}</p>}</div>
+    </>
+  );
 }
 
 // my keys that are saved in the account but whose private part is not on this device
@@ -642,12 +838,14 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
   const keys = useKeyring();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [opened, setOpened] = useState<Opened | null>(null);
+    [opened, setOpened] = useState<(Opened & { opener?: string }) | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [holderId, setHolderId] = useState('');
   const holders = keys.entries.filter((entry) => entry.privateKey);
   const copies = useAccountCopies();
-  const pool = holderId ? holders.filter((entry) => entry.id === holderId) : holders;
+  const holder = holders.find((entry) => entry.id === holderId);
+  // a message that is only signed has nothing to decrypt
+  const signedOnly = useMemo(() => looksLikeJws(text.replace(/\s+/g, '')), [text]);
   const change = (value: string) => {
     setText(value);
     setOpened(null);
@@ -659,18 +857,11 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
     setError('');
     setOpened(null);
     try {
-      setOpened(
-        await messageJob({
-          type: 'open',
-          text,
-          keys: pool.map((entry) => entry.privateKey!),
-          // read at this moment, so a sender added a second ago is included
-          senders: knownSenders(keyring.getState().entries),
-        }),
-      );
+      const result = await messageJob({ type: 'open', text, key: holder?.privateKey });
+      setOpened({ ...result, ...(signedOnly ? {} : { opener: holder?.name }) });
     } catch (cause) {
       const reason = message(cause);
-      const lost = !reason.includes('None of your private keys')
+      const lost = !reason.includes('private key cannot open')
         ? ''
         : waitingKeys(keyring.getState().entries, copies).length
           ? ' A key saved in your account is not on this device yet: get it with your password in step 1 above, then press Decrypt again.'
@@ -678,23 +869,18 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
             !looksLikeJwe(text.replace(/\s+/g, ''))
             ? ''
             : ' If the key you gave the sender is missing here, for example after a reload, import its private key file on the Keys page. Without a copy, make a new key and ask the sender to send again.';
-      setError(
-        holderId
-          ? `${reason} You chose to decrypt with one specific private key. If the message was locked for someone else, choose “Any of my keys”.`
-          : reason + lost,
-      );
+      setError(reason + lost);
     } finally {
       setBusy(false);
     }
   }
-  const opener = opened && holders.find((entry) => entry.fingerprint === opened.keyId);
 
   return (
     <section aria-label="Receive a message">
       <Task number={1} title="Give the sender your public key">
         <MyAddress copies={copies} />
       </Task>
-      <Task number={2} title="Open the message you received">
+      <Task number={2} title={signedOnly ? 'Read the message' : 'Decrypt the message'}>
         {text.length > LONG_TEXT ? (
           <div className="field">
             <span className="label">Message you received</span>
@@ -723,19 +909,28 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
                 event.preventDefault();
                 change(pasted);
               }}
-              placeholder="Paste the whole locked message here"
+              placeholder="Paste the whole message here"
             />
           </div>
         )}
-        <Collapse title="Choose the private key (found automatically)">
+        {signedOnly ? (
+          <p className="note">
+            This message is signed but not encrypted, so no private key is needed.
+          </p>
+        ) : (
           <div className="field">
             <label htmlFor="holder">Decrypt with the private key of</label>
             <select
               id="holder"
               value={holderId}
-              onChange={(event) => setHolderId(event.target.value)}
+              disabled={busy}
+              onChange={(event) => {
+                setHolderId(event.target.value);
+                setOpened(null);
+                setError('');
+              }}
             >
-              <option value="">Any of my keys (the lab finds the right one)</option>
+              <option value="">Choose a private key…</option>
               {holders.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.name} · {entry.bits}-bit
@@ -743,15 +938,20 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
               ))}
             </select>
             <small>
-              Only keys whose private part is in this browser are listed. For a message made with
-              another tool, first import its private key on the <Link to="/lecture/keys">Keys</Link>{' '}
-              page.
+              Choose the key the sender locked it for. Only keys whose private part is in this
+              browser are listed. For a message made with another tool, first import its private key
+              on the <Link to="/lecture/keys">Keys</Link> page.
             </small>
           </div>
-        </Collapse>
+        )}
         <div className="controls">
-          <button type="button" className="primary big" disabled={busy} onClick={() => void go()}>
-            {busy ? 'Decrypting…' : 'Decrypt'}
+          <button
+            type="button"
+            className="primary big"
+            disabled={busy || !(signedOnly || holder)}
+            onClick={() => void go()}
+          >
+            {signedOnly ? (busy ? 'Reading…' : 'Read message') : busy ? 'Decrypting…' : 'Decrypt'}
           </button>
           <button type="button" onClick={() => picker.current?.click()}>
             Choose a file…
@@ -760,7 +960,7 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
             ref={picker}
             type="file"
             hidden
-            accept=".jwe,.txt,text/plain"
+            accept=".jwe,.jws,.txt,text/plain"
             aria-label="Encrypted file"
             onChange={async (event) => {
               const file = event.target.files?.[0];
@@ -786,13 +986,12 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
             {opened.text !== null ? (
               <>
                 <p>
-                  Decrypted with{' '}
-                  {opener ? (
+                  {opened.opener ? (
                     <>
-                      <b>{opener.name}</b>’s private key:
+                      Decrypted with <b>{opened.opener}</b>’s private key:
                     </>
                   ) : (
-                    'your private key:'
+                    'The message says:'
                   )}
                 </p>
                 {opened.text ? (
@@ -804,7 +1003,8 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
             ) : (
               <>
                 <p>
-                  Decrypted the file <b>{opened.filename}</b> ({size(opened.data.length)}).
+                  {opened.opener ? 'Decrypted the file' : 'The file is'} <b>{opened.filename}</b> (
+                  {size(opened.data.length)}).
                 </p>
                 <button
                   type="button"
@@ -816,15 +1016,19 @@ function Receive({ text, setText }: { text: string; setText: (value: string) => 
                 </button>
               </>
             )}
-            <SignatureLine format={opened.format} signature={opened.signature} />
-            {opened.signature.status === 'unknown-sender' && (
-              <Collapse title="Add the sender" lazy>
-                <AddPerson id="sender" stay onAdded={() => void go()} />
-              </Collapse>
-            )}
+            <p className="note">
+              {opened.signed
+                ? 'The signature has not been checked yet. Do that in the next step.'
+                : 'Not signed: nothing here proves who sent it.'}
+            </p>
           </div>
         )}
       </Task>
+      {opened?.signed && (
+        <Task number={3} title="Verify the signature">
+          <VerifySignature signed={opened.signed} />
+        </Task>
+      )}
     </section>
   );
 }
@@ -839,12 +1043,13 @@ export function MessagesPage() {
       <LessonHeader title="Send and receive secret messages" />
       <Idea>
         To <b>send</b>, lock a message with the receiver’s <b>public</b> key. To <b>receive</b>,
-        open it with your own <b>private</b> key. This app locks and opens messages. You send them
-        with any app you like.
+        open it with your own <b>private</b> key. To <b>sign</b>, use your own <b>private</b> key;
+        the receiver verifies with your <b>public</b> key. You send the result with any app you
+        like.
       </Idea>
       <SlideRef>ch09 “RSA Use” and “Authentication and confidentiality”.</SlideRef>
       <UsedFor>
-        This is RSA used for real: any text or file, locked for a chosen person, optionally signed.
+        This is RSA used for real: any text or file, locked for a chosen person, signed, or both.
         For long messages and files RSA locks a small AES key, and AES does the heavy work. To work
         with the numbers by hand, use <Link to="/lecture/rsa">RSA by hand</Link>.
       </UsedFor>

@@ -86,6 +86,7 @@ for (const theme of ['light', 'dark'] as const)
       await expect(page.locator('#envelope-out')).toBeVisible();
       found.push(...(await scan(page, `${theme} messages result`)));
       await page.getByRole('button', { name: 'Try decrypting it →' }).click();
+      await page.getByLabel('Decrypt with the private key of').selectOption('demo-alice');
       await page.getByRole('button', { name: 'Decrypt', exact: true }).click();
       await expect(page.locator('.recovered')).toBeVisible();
       found.push(...(await scan(page, `${theme} messages decrypted`)));

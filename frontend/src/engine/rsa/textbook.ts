@@ -1,7 +1,8 @@
 import { decryptCrt, encryptInt, i2osp, os2ip, type PrivateKey, type PublicKey } from '../math';
 import { capabilities, requireCapability } from './capabilities';
 
-export const MAX_TEXTBOOK_BLOCKS = 4096;
+/** 100,000 bytes of text and a signature, with the smallest keys (one byte per block). */
+export const MAX_TEXTBOOK_BLOCKS = 140_000;
 
 /** Raw textbook RSA on one integer: C = M^e mod n. No padding, deterministic. */
 export function textbookEncryptNumber(key: PublicKey, message: bigint): bigint {

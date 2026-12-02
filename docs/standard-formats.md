@@ -6,14 +6,18 @@ The Messages page writes results that do not depend on this app.
 | --- | --- | --- |
 | Hybrid | JWE compact (RFC 7516), `RSA-OAEP-256` and `A256GCM` | any JOSE library |
 | Hybrid, signed | a `PS256` JWS (RFC 7515) inside the JWE, outer `cty` is `jose` | any JOSE library |
+| Signed only | a `PS256` JWS, readable by anyone | any JOSE library |
 | OAEP | base64 of the ciphertext, SHA-256 with MGF1-SHA256 and no label | OpenSSL |
 | Textbook | base64 of the blocks, each as wide as n | OpenSSL with no padding, one block at a time |
+
+With OAEP or textbook, a signed message is the same JWS text, cut into blocks and encrypted.
 
 JWE headers carry `kid` (this app's key fingerprint, optional when reading), `cty` (the media
 type) and, for files, a `filename` parameter that other libraries ignore.
 
-Decrypting also accepts hexadecimal, line-wrapped base64, JWE made by other tools with the same
-algorithms (including a signed JWS placed inside it, but not a JWS on its own), and `rsa-lab.v2:` envelopes from earlier versions.
+The reader chooses the private key to decrypt with, then the public key to verify with; no key is
+found automatically. Decrypting also accepts hexadecimal, line-wrapped base64, JWE made by other tools with the same
+algorithms (including a signed JWS placed inside it), a `PS256` JWS on its own, and `rsa-lab.v2:` envelopes from earlier versions.
 
 ## Keys
 

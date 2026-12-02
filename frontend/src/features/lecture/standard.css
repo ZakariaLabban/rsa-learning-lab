@@ -2803,3 +2803,8 @@
     gap: 0.15rem;
   }
 }
+
+/* two boxes in a row need air between them */
+.lecture .task-step .field + .field {
+  margin-top: 1rem;
+}
