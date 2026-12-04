@@ -47,6 +47,17 @@ outlined; Play slowly, Show all and Start over are plain text. The step bar stay
 screen while a table grows. Motion is limited to the newest row or card and the two SVG drawings
 (`diagrams.tsx`), and stops when the system asks for reduced motion. Tabs use the arrow-key pattern.
 
+## Birthday attacks and signatures
+
+A hash collision happens when two distinct messages have the same digest. After
+hashing k messages, there are k(k - 1)/2 possible pairs. This is why the generic
+work to find any collision in an ideal b-bit hash is on the order of 2^(b/2).
+
+RSA-PSS takes a message digest as part of its encoding, so the hash needs strong
+collision resistance. [NIST lists SHA-256 at 128 bits of collision resistance](https://csrc.nist.gov/projects/hash-functions).
+Finding a match for a particular existing digest is a fixed-target problem.
+Factoring an RSA modulus is a separate problem covered by the small-key lesson.
+
 ## Older interfaces
 
 The public site serves only the lecture view. The two earlier interfaces remain in the source for
