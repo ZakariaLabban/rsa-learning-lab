@@ -114,4 +114,5 @@ constant-time, so do not use it to protect real secrets.
 - [Lecture view](docs/lecture-view.md), [offline use](docs/offline.md) and [hardening](docs/hardening.md)
 - [Standard formats](docs/standard-formats.md) and the older [envelope v2](docs/envelope-v2.md)
 - [Vercel deployment](docs/vercel-deployment.md) and [Supabase setup](supabase/README.md)
+- [Verify a shared RSA public key](docs/verify-public-key.md)
 - [Contributing](CONTRIBUTING.md)
