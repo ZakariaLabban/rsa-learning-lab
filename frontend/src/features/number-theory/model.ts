@@ -47,7 +47,6 @@ export function primality(
       : millerRabin(n, { rounds, trace: true, maxRows: 2048 });
   return { n, special: null, result, source };
 }
-export type PrimalityRun = ReturnType<typeof primality>;
 
 export function liarSearch(nText: string) {
   const n = integer(nText, 'n', 14);

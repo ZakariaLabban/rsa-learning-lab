@@ -11,6 +11,7 @@ import type {
 } from '../number-theory/model';
 import type { PrivateKey } from '../../engine/math';
 
+// these turn the results of a calculation into steps we can play one by one
 export function keyFrames(key: PrivateKey, revealed: boolean): TraceFrame[] {
   const secret = (value: bigint) => (revealed ? String(value) : 'Hidden · reveal private key');
   return [

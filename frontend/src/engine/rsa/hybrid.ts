@@ -24,7 +24,6 @@ import {
   payloadBytes,
   signingBytes,
   toBase64,
-  type EnvelopeV2,
   type FileMetadata,
   type HybridEnvelope,
   type InnerPayload,
@@ -87,6 +86,7 @@ export async function sealHybrid(
     ? { key: test.aesKey, nonce: test.nonce }
     : freshAesParameters();
   const rsaStart = performance.now();
+  // RSA only encrypts the 32 byte AES key, AES does the actual data
   const wrappedKey = await oaepEncrypt(recipient, aesKey, test?.oaepSeed);
   const rsaMs = performance.now() - rsaStart;
   const header = {
@@ -195,9 +195,4 @@ async function checkSignature(
   return valid
     ? { status: 'valid', sender, name: known.name }
     : { status: 'invalid', sender, name: known.name };
-}
-
-/** Narrowing helper for callers that receive any v2 envelope. */
-export function isHybrid(value: EnvelopeV2): value is HybridEnvelope {
-  return value.kind === 'hybrid';
 }

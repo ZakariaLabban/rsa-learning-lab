@@ -15,6 +15,7 @@ export function CloudProfileStatus() {
     const userId = accountId;
 
     let request: AbortController | undefined;
+    // cancel the older request so a late answer cannot overwrite a newer one
     function refresh() {
       request?.abort();
       const controller = new AbortController();

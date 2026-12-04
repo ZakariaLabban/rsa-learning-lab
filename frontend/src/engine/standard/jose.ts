@@ -33,6 +33,7 @@ export type JoseContent = {
 // signed: the whole JWS, kept so its signature can be checked with a chosen key
 export type OpenedJose = JoseContent & { signed?: string };
 
+// base64url uses - and _ instead of + and /, with no = at the end
 export const toBase64Url = (bytes: Uint8Array) =>
   toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -61,6 +62,7 @@ export const looksLikeJwe = (value: string) =>
 export const looksLikeJws = (value: string) =>
   /^eyJ[A-Za-z0-9_-]*(\.[A-Za-z0-9_-]*){2}$/.test(value);
 
+// signed message looks like header.content.signature
 export async function signJws(signer: PrivateKey, content: JoseContent): Promise<string> {
   requireCapability(signer, 'pss');
   if (content.data.length > MAX_FILE_BYTES)
@@ -76,6 +78,8 @@ export async function signJws(signer: PrivateKey, content: JoseContent): Promise
   return `${signed}.${toBase64Url(signature)}`;
 }
 
+// sign first (if asked), then encrypt. result has 5 parts:
+// header, wrapped AES key, nonce, ciphertext, tag
 export async function sealJwe(
   recipient: PublicKey,
   content: JoseContent,

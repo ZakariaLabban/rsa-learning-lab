@@ -21,6 +21,7 @@ export function deriveKey(
 ): PrivateKey {
   if (p < 3n || q < 3n || p % 2n === 0n || q % 2n === 0n || p === q || gcd(p, q) !== 1n)
     throw new RangeError('Use distinct, coprime odd primes.');
+  // phi(n) = (p-1)(q-1). d is the inverse of e, so e*d = 1 mod phi
   const phi = (p - 1n) * (q - 1n),
     lambda = lcm(p - 1n, q - 1n);
   if (e <= 1n || e >= phi || gcd(e, phi) !== 1n)
@@ -34,12 +35,14 @@ export function deriveKey(
     d,
     phi,
     lambda,
+    // extra values saved so decryption with CRT is faster
     dp: d % (p - 1n),
     dq: d % (q - 1n),
     qInv: inverse(q, p),
   };
 }
 
+// rsa only works on numbers smaller than n
 function checkInput(value: bigint, n: bigint) {
   if (n <= 1n || value < 0n || value >= n)
     throw new RangeError('RSA input must be between 0 and n-1.');
@@ -54,6 +57,8 @@ export function decryptInt(ciphertext: bigint, key: Pick<PrivateKey, 'n' | 'd'>)
   if (key.d <= 0n) throw new RangeError('Invalid private exponent.');
   return modexp(ciphertext, key.d, key.n);
 }
+// decrypt mod p and mod q separately, then glue the two answers together.
+// the numbers are half the size, so it is a few times faster
 export function decryptCrt(ciphertext: bigint, key: PrivateKey, options: TraceOptions = {}) {
   checkInput(ciphertext, key.n);
   const mp = modexp(ciphertext, key.dp, key.p),
@@ -64,6 +69,7 @@ export function decryptCrt(ciphertext: bigint, key: PrivateKey, options: TraceOp
 }
 
 /** Pairwise-coprime CRT, using the lecture sum of residue * partial product * inverse. */
+// chinese remainder theorem: find one number that leaves each given remainder
 export function crt(
   residues: readonly bigint[],
   moduli: readonly bigint[],

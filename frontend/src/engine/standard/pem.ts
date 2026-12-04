@@ -45,6 +45,7 @@ function wrap(label: string, der: Uint8Array): string {
   return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----\n`;
 }
 
+// a public key file only holds n and e
 export function publicPem(key: PublicKey): string {
   const rsa = sequence(integer(key.n), integer(key.e));
   return wrap(
@@ -53,6 +54,7 @@ export function publicPem(key: PublicKey): string {
   );
 }
 
+// a private key file holds all the numbers, including the CRT ones
 export function privatePem(key: PrivateKey): string {
   const { n, e, d, p, q } = key;
   const rsa = sequence(

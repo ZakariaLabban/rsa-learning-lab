@@ -59,6 +59,7 @@ export function crtSolve(
           `gcd(${moduli[i]}, ${moduli[j]}) = ${g}, not 1. The moduli must be pairwise relatively prime.`,
         );
     }
+  // M is all the moduli multiplied together
   const M = moduli.reduce((product, m) => product * m, 1n);
   const rows: CrtRow[] = moduli.map((m, i) => {
     const Mi = M / m;
@@ -140,6 +141,7 @@ export type WhyRsaRun = {
   recovered: bigint;
 };
 
+// encrypt then decrypt, and show we get M back
 export function whyRsaWorks(setup: RsaSetup, M: bigint): WhyRsaRun {
   if (M < 1n || M >= setup.n) throw new Error(`M must satisfy 1 ≤ M < n = ${setup.n}.`);
   const common = gcdOf(M, setup.n);
@@ -197,6 +199,7 @@ export type FactorRun = {
 };
 
 const MAX_FACTOR_N = 10n ** 12n;
+// sieve of eratosthenes: cross out the multiples of each prime
 export function primesUpTo(limit: number): number[] {
   const flags = new Uint8Array(limit + 1).fill(1);
   const list: number[] = [];
@@ -272,6 +275,7 @@ export function crackKey(n: bigint, e: bigint, C: bigint): CrackRun {
 }
 
 // ch09: small e (broadcast) attack
+// k-th root with binary search, because normal numbers lose precision here
 export function integerRoot(value: bigint, k: bigint): { root: bigint; exact: boolean } {
   if (value < 0n || k < 1n) throw new Error('Use a non-negative value and k ≥ 1.');
   let low = 0n,
@@ -313,6 +317,7 @@ export function broadcastAttack(
 }
 
 // ch09: why determinism hurts (YES / NO)
+// textbook rsa is not random: encrypt each guess and see which one matches
 export function guessAttack(setup: RsaSetup, candidates: readonly bigint[], C: bigint) {
   return candidates.map((M) => {
     if (M < 0n || M >= setup.n)

@@ -6,6 +6,7 @@ import type { WorkerRequest } from './worker';
 import type { CipherResult, LabKey, Mode, Recovered } from './operations';
 export type { LabKey, CipherResult, Mode, Recovered } from './operations';
 
+// private keys made in this tab stay in memory here
 const vault = new Map<string, PrivateKey>();
 let vaultRevision = 0;
 
@@ -17,6 +18,7 @@ export function clearKeyVault() {
 function checkVaultRevision(revision: number) {
   if (revision !== vaultRevision) throw new DOMException('Local profile changed.', 'AbortError');
 }
+// run the slow work in a web worker so the page does not freeze
 function computation<T>(
   request: WorkerRequest,
   options: { signal?: AbortSignal; onProgress?: (progress: KeyProgress) => void } = {},
@@ -69,6 +71,7 @@ export async function generateKey(
   if (options.signal?.aborted) throw new DOMException('Generation cancelled.', 'AbortError');
   const id = crypto.randomUUID();
   vault.set(id, result.key);
+  // keep only the last few keys
   if (vault.size > 8) vault.delete(vault.keys().next().value!);
   return {
     id,

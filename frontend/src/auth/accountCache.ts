@@ -6,6 +6,7 @@ const PREFIX = 'rsa-lab.account.v1';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// each account gets its own storage names so users do not mix
 export function accountCacheKey(userId: string, section: AccountCacheSection): string {
   if (!UUID_PATTERN.test(userId)) {
     throw new Error('Invalid account ID.');

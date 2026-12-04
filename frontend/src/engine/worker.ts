@@ -8,6 +8,7 @@ export type WorkerRequest =
   | { type: 'decrypt'; key: PrivateKey; envelope: string };
 
 // No production request accepts injected randomness, OAEP seeds or PSS salts.
+// this runs in the background thread: do the job and post the answer back
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   try {
     const request = event.data;

@@ -14,12 +14,14 @@ export function concatAll(parts: readonly Uint8Array[]): Uint8Array {
   }
   return result;
 }
+// compare every byte instead of stopping at the first difference
 export function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let difference = 0;
   for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
   return difference === 0;
 }
+// flips bits using the mask. doing it twice gives the original back
 export function xor(a: Uint8Array, b: Uint8Array): Uint8Array {
   if (a.length !== b.length) throw new RangeError('XOR operands must have equal lengths.');
   return a.map((byte, i) => byte ^ b[i]);
@@ -33,6 +35,7 @@ export function fromHex(text: string): Uint8Array {
 }
 export function toBase64(bytes: Uint8Array): string {
   let text = '';
+  // convert in chunks, big files would crash fromCharCode otherwise
   for (let offset = 0; offset < bytes.length; offset += 8192)
     text += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
   return btoa(text);

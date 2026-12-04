@@ -18,6 +18,7 @@ export function ClearLocalData() {
   const [error, setError] = useState('');
 
   async function handleClear() {
+    // the user has to type CLEAR so nothing is deleted by accident
     if (confirmation !== 'CLEAR' || busy) return;
 
     setBusy(true);

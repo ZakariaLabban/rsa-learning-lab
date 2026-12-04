@@ -42,6 +42,7 @@ export async function encryptMessage(
   const start = performance.now(),
     bytes = utf8.encode(message),
     { bits, width } = capabilities(key);
+  // encrypt the bytes, then prepare numbers and hex for the screen
   const sealed = await sealBasic(key, bytes, mode);
   const ciphertext = concat(...sealed.blocks);
   return {

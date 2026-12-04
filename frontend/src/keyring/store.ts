@@ -249,11 +249,6 @@ export class Keyring {
   get(id: string | null | undefined): KeyEntry | undefined {
     return this.state.entries.find((entry) => entry.id === id);
   }
-  /** Keys that can decrypt or sign (mine, demo, lecture). */
-  privateEntries(): KeyEntry[] {
-    return this.state.entries.filter((entry) => entry.privateKey);
-  }
-
   /** Adds one of my key pairs. Returns the existing entry if this key is already mine. */
   async addMine(privateKey: PrivateKey, name?: string): Promise<KeyEntry> {
     const revision = this.memoryRevision;
