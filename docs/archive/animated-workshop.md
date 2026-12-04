@@ -1,6 +1,6 @@
 # Animated workshop and Legacy lab
 
-The default entrance is now the step-by-step [lecture view](lecture-view.md) for visitors
+The default entrance is now the step-by-step [lecture view](../lecture-view.md) for visitors
 with no saved choice. `/playground` always opens the animated RSA workshop;
 `/legacy` always opens the previous overview and sidebar. Existing `/learn/*`,
 `/break/*`, `/contacts` and `/experiments` addresses keep their previous screens.

@@ -1,6 +1,6 @@
 # Offline guest app (#50)
 
-After one successful online visit, RSA Lab reopens, reloads and follows deep links
+After one successful online visit, RSAcademy reopens, reloads and follows deep links
 without a connection. Key generation, encryption/decryption, lessons and attacks
 already run in browser workers, so they keep working offline. A first-ever visit
 still needs a connection, or the local build below.
@@ -32,9 +32,9 @@ remains controlled by the keyring setting (#8).
 The first install takes control immediately. Page loads always use the cached
 `index.html` of the controlling version, so after a deploy the page keeps running
 the build it has fully cached, online or offline. The new deploy installs in the
-background and **waits**. The page shows "A new version of RSA Lab is ready" with a
+background and **waits**. The page shows "A new version of RSAcademy is ready" with a
 **Reload now** button, warning that reloading clears keys held only in the tab's
-memory. The new version activates after that click, or on its own once every RSA Lab
+memory. The new version activates after that click, or on its own once every RSAcademy
 tab has been closed (standard service-worker behaviour). It then deletes the old shell
 cache. An open page therefore never mixes files from two builds or two engine formats.
 Other open tabs show "Reload to finish", because their not-yet-opened pages may fail

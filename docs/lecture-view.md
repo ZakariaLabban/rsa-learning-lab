@@ -11,7 +11,7 @@ should follow them. The home page, side menu and Previous/Next buttons are all g
 that list.
 
 1. **Start here:** the big picture (animated five-step drawing).
-2. **The tools:** GCD, Inverse mod m (Extended Euclid), Fast powers (square and multiply).
+2. **The tools:** GCD, Inverse mod m (Extended Euclid), Powers mod n (square and multiply).
 3. **RSA:** RSA by hand, Why it works (Fermat, Euler), Signatures.
 4. **Going further:** Miller-Rabin, Chinese Remainder Theorem.
 5. **Break it:** factoring a small key, small e with several recipients, guessing a predictable message.
@@ -44,11 +44,11 @@ outlined; Play slowly, Show all and Start over are plain text. The step bar stay
 screen while a table grows. Motion is limited to the newest row or card and the two SVG drawings
 (`diagrams.tsx`), and stops when the system asks for reduced motion. Tabs use the arrow-key pattern.
 
-## Which interface opens at `/`
+## Older interfaces
 
-`app/interfacePreference.ts` stores `lecture`, `workshop` or `legacy` under `rsa-lab-interface`. With no
-saved value, or when storage is blocked, `/` opens the lecture view. `/lecture/*`, `/playground/*` and
-`/legacy` always open their own experience.
+The public site serves only the lecture view. The two earlier interfaces remain in the source for
+regression tests and are included only in a `backup-test` build; their old addresses redirect to
+the matching lecture page.
 
 ## Privacy
 

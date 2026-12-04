@@ -1,7 +1,6 @@
 # Contributing
 
-Use Node 22 (`.nvmrc`) and Python 3.11+. Create a branch per issue using the
-`codex/` prefix, or a short descriptive branch name agreed by the team. Open a PR
+Use Node 22 (`.nvmrc`) and Python 3.11+. Create a branch with a short descriptive name. Open a PR
 with the behavior change, validation and `Closes #N` for fully completed issues.
 For a partial issue, use `Refs #N` and list what remains. Squash merge after review
 and passing CI. Keep private keys, user messages and credentials out of logs and commits;
