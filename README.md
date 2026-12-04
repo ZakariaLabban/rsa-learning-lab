@@ -106,6 +106,7 @@ constant-time, so do not use it to protect real secrets.
 - Private keys are forgotten on reload unless you choose to keep them in the browser, where they
   are saved unencrypted.
 - A password-encrypted copy of a private key cannot be recovered if the password is forgotten.
+- See [Where RSAcademy stores keys](docs/key-storage.md) for storage and recovery options.
 
 ## Documentation
 
