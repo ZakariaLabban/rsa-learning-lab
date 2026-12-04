@@ -1,4 +1,4 @@
-# Supabase setup for RSA Learning Lab
+# Supabase setup for RSAcademy
 
 The browser app remains usable as a guest. Supabase stores only explicitly allowed public data: public RSA keys, contacts, practice progress, account preferences and revocable public-key links. Readable private RSA material (`d`, `p`, `q`, `dp`, `dq`, and `qInv`) is never stored. A user may choose to save a private key as a copy that the browser encrypted with their password (`encrypted_keys`: AES-256-GCM, with the key derived by PBKDF2-SHA256); the password never reaches the server.
 
@@ -15,7 +15,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_replace_me
 
 4. Apply SQL files in `supabase/migrations/` in filename order using the dashboard SQL Editor, or use the Supabase CLI to link and push migrations. When applying a migration manually in the dashboard, reconcile the CLI migration history as described below so a later `supabase db push` does not try to apply it again.
 5. For local database tests, install Docker and the Supabase CLI, run `supabase start`, then `supabase test db`. The RLS tests create disposable auth users and verify owner isolation, public share lookup, revocation and cloud-data deletion behavior. Additional tests cover active-row limits and server-assigned tombstone timestamps.
-6. In **Authentication → URL Configuration**, set the Site URL to the canonical deployment origin. Allow the exact callback URLs, including `http://127.0.0.1:5173/account` and `https://<approved-vercel-host>/account`. Register `localhost` separately if used. Add domains for approved previews individually and add the custom domain after #41.
+6. In **Authentication → URL Configuration**, set the Site URL to the canonical deployment origin. Allow the exact callback URLs, including `http://127.0.0.1:5173/account` and `https://<approved-vercel-host>/account`. Register `localhost` separately if used. Add domains for approved previews individually including the production domain `https://rsalearninglab.xyz`.
 
 The `delete_my_data()` RPC deletes the caller's cloud rows and disables sync on their profile. It does not delete the Supabase Auth account or email address. The deletion marker blocks cloud writes; the app does not offer reactivation, so deleted data cannot be uploaded again through the normal account flow.
 

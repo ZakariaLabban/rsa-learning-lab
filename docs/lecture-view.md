@@ -6,7 +6,7 @@ lecture slides use, filled one row at a time.
 
 ## Course
 
-Lessons are listed in `features/lecture/LectureShell.tsx` (`GROUPS`), in the order a student
+Lessons are listed in `features/lecture/lessons.ts` (`GROUPS`), in the order a student
 should follow them. The home page, side menu and Previous/Next buttons are all generated from
 that list.
 
@@ -23,6 +23,9 @@ Every lesson starts with the same top: the idea, why the student needs it, the l
 follows, and a closed "Words you need" list. The numbers a lesson uses are folded into one line
 ("Numbers used ... Change the numbers"); the panel folds again after a successful calculation and
 stays open on an error.
+
+Page guides do not open by themselves. A first-time visitor is asked once whether to show them,
+and the Page guide button opens one at any time.
 
 ## Tables follow the slides
 

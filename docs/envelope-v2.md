@@ -1,6 +1,7 @@
-# RSA Lab envelope v2
+# RSAcademy envelope v2 (older format)
 
-Status: implemented and tested in #43; independent AI review occurs through the PR.
+Status: this is the app's older format. The Messages page now writes
+[standard formats](standard-formats.md) and can still open these envelopes.
 This educational format is not an audited messaging protocol. All cryptographic
 integers use unsigned big-endian bytes; JSON integer fields are bounded counts,
 never RSA components. Base64 is RFC 4648 standard alphabet with canonical padding.

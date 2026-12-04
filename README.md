@@ -20,11 +20,13 @@ server is needed: the cryptography runs in your browser.
 | Use it for real | Keys and contacts, messages and files |
 | Practice | Questions with hints and full solutions |
 
-- **Keys:** 1024-bit and 2048-bit generation, fingerprints, PEM import and export.
+- **Keys:** 1024-bit and 2048-bit generation, small practice keys, fingerprints, PEM import and
+  export.
 - **Messages:** textbook RSA, RSA-OAEP or hybrid (RSA-OAEP with AES-256-GCM), with optional
   RSA-PSS signatures, or signing alone. Text up to 100,000 bytes and files up to 25 MiB.
 - **Standard formats:** results open in other tools. See [standard formats](docs/standard-formats.md).
-- **Optional accounts:** sync public keys, contacts and progress, and share public-key links.
+- **Optional accounts:** sync public keys, contacts and progress, share public-key links, and
+  save a password-encrypted copy of a private key.
 - **Offline:** after one visit the site reopens without a connection.
 
 ## Built with
