@@ -3,12 +3,13 @@
 Vercel delivers the built React/TypeScript app. The browser performs RSA key
 generation, encryption/decryption, signatures and lesson calculations; expensive
 operations run in cancellable workers. None of these guest operations calls a
-Python server. The lecture view, animated workshop and Legacy lab share this
-engine. Retiring the server does not retire the Legacy interface.
+Python server. The public site is the lecture view. Two earlier interfaces remain in
+the source and are built only for regression tests.
 
-Supabase migrations and row-level security tests provide the database foundation
-for optional accounts (#48), public-data sync (#22) and share links (#49). Those
-client integrations are separate work. Private RSA components must not be synced.
+Optional accounts use Supabase for public keys, contacts, practice progress and
+revocable share links, protected by row-level security. Private RSA components are never
+uploaded in readable form; a user may save a copy that the browser encrypts with their
+password first. See [Supabase setup](../supabase/README.md).
 
 ## Start the app
 
@@ -57,8 +58,6 @@ hook, Vite `/api` proxy, `tests/test_api.py`, `start-lab.cmd`, and FastAPI/uvico
 dependencies are removed. The `reference/` implementation, generators, fixtures,
 arithmetic tests and independent interoperability checks remain.
 
-The old experiment content is preserved at `/experiments` and in the animated
-workshop at `/playground/experiments`.
 The browser suite covers real 1024/2048-bit key generation and OAEP/textbook round
 trips, reveal/hide, cancellation, repeated-encryption experiments, journey playback
 and worked examples. Engine tests assert no `/api` requests, and the static

@@ -1,7 +1,6 @@
 # Contributing
 
-Use Node 22 (`.nvmrc`) and Python 3.11+. Create a branch per issue using the
-`codex/` prefix, or a short descriptive branch name agreed by the team. Open a PR
+Use Node 22 (`.nvmrc`) and Python 3.11+. Create a branch with a short descriptive name. Open a PR
 with the behavior change, validation and `Closes #N` for fully completed issues.
 For a partial issue, use `Refs #N` and list what remains. Squash merge after review
 and passing CI. Keep private keys, user messages and credentials out of logs and commits;
@@ -25,9 +24,8 @@ branch protection requires it; it now runs reference tests and fixture checks on
 Branches must be up to date before merging. These rules apply to administrators too;
 direct pushes, force pushes and branch deletion are blocked.
 
-The review workflow is a separate AI reviewer, fixes for actionable findings, and
-verification of the final commit's passing checks before squash merge. A teammate's
-GitHub approval is not required. Do not bypass CI or weaken the PR requirement.
+Squash merge after the final commit's checks pass. A teammate's GitHub approval is not
+required. Some changes were written and reviewed with AI assistance. Do not bypass CI or weaken the PR requirement.
 
 The frontend pins a patched minimatch 11 override for the TypeScript ESLint
 dependency tree (GHSA-g3hv-75wg-m249). Revisit the override when the upstream parser

@@ -33,7 +33,7 @@ attack fixtures without changing keys. CI checks deterministic tiny semiprimes a
 OpenSSL to validate the RSA key relationships/prime factors, sizes and coprimality.
 Running the command without `--check` intentionally regenerates the public broadcast
 keys and replaces that fixture file. Never use these demonstration keys for real data.
-See [attack-lessons.md](../docs/attack-lessons.md) for lesson limits and verification.
+See [attack-lessons.md](../docs/archive/attack-lessons.md) for lesson limits and verification.
 
 ## Interoperability in both directions (#6)
 

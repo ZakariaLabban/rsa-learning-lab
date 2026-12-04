@@ -28,6 +28,6 @@ and key-pair JSON files still work and also carry a name.
 
 ## Limits
 
-Messages and files are limited to 25 MiB. Other JOSE algorithms, compressed JWE and JSON
+Text messages on the Messages page are limited to 100,000 bytes and files to 25 MiB. Other JOSE algorithms, compressed JWE and JSON
 serialisation are not read. Textbook RSA carries no check, so it is only accepted when the
 result is readable text.

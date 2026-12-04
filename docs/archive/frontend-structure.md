@@ -1,7 +1,7 @@
 # Frontend structure during migration
 
 The default UI is `features/lecture/`: a calm, step-by-step course that follows the lecture
-slides (see [lecture-view.md](lecture-view.md)). `features/workshop/` is the animated RSA journey
+slides (see [lecture-view.md](../lecture-view.md)). `features/workshop/` is the animated RSA journey
 with guided and free modes at `/playground`. `app/App.tsx` selects the lecture view, the workshop
 or the preserved `app/LegacyShell.tsx` (from the URL, then the saved choice);
 `app/LabTheme.tsx` shares the theme. `features/lessons/ModernLab.tsx` provides every
@@ -30,7 +30,7 @@ links, refresh and back/forward. Vite dev/preview handles local static fallback;
 operations run in browser workers, with no Python server or `/api` proxy. The
 Encrypt / Decrypt page stays mounted when navigating so the message and journey
 are preserved. Retiring the old server does not remove the Legacy interface;
-all three interfaces use the browser engine. See [architecture](architecture.md).
+all three interfaces use the browser engine. See [architecture](../architecture.md).
 
 Shared controls:
 

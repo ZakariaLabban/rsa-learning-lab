@@ -6,12 +6,12 @@ lecture slides use, filled one row at a time.
 
 ## Course
 
-Lessons are listed in `features/lecture/LectureShell.tsx` (`GROUPS`), in the order a student
+Lessons are listed in `features/lecture/lessons.ts` (`GROUPS`), in the order a student
 should follow them. The home page, side menu and Previous/Next buttons are all generated from
 that list.
 
 1. **Start here:** the big picture (animated five-step drawing).
-2. **The tools:** GCD, Inverse mod m (Extended Euclid), Fast powers (square and multiply).
+2. **The tools:** GCD, Inverse mod m (Extended Euclid), Powers mod n (square and multiply).
 3. **RSA:** RSA by hand, Why it works (Fermat, Euler), Signatures.
 4. **Going further:** Miller-Rabin, Chinese Remainder Theorem.
 5. **Break it:** factoring a small key, small e with several recipients, guessing a predictable message.
@@ -23,6 +23,9 @@ Every lesson starts with the same top: the idea, why the student needs it, the l
 follows, and a closed "Words you need" list. The numbers a lesson uses are folded into one line
 ("Numbers used ... Change the numbers"); the panel folds again after a successful calculation and
 stays open on an error.
+
+Page guides do not open by themselves. A first-time visitor is asked once whether to show them,
+and the Page guide button opens one at any time.
 
 ## Tables follow the slides
 
@@ -44,11 +47,11 @@ outlined; Play slowly, Show all and Start over are plain text. The step bar stay
 screen while a table grows. Motion is limited to the newest row or card and the two SVG drawings
 (`diagrams.tsx`), and stops when the system asks for reduced motion. Tabs use the arrow-key pattern.
 
-## Which interface opens at `/`
+## Older interfaces
 
-`app/interfacePreference.ts` stores `lecture`, `workshop` or `legacy` under `rsa-lab-interface`. With no
-saved value, or when storage is blocked, `/` opens the lecture view. `/lecture/*`, `/playground/*` and
-`/legacy` always open their own experience.
+The public site serves only the lecture view. The two earlier interfaces remain in the source for
+regression tests and are included only in a `backup-test` build; their old addresses redirect to
+the matching lecture page.
 
 ## Privacy
 
