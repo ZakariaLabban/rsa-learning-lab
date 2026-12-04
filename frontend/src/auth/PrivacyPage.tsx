@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 const supportEmail = import.meta.env.VITE_PRIVACY_CONTACT_EMAIL?.trim();
+// only show the email link if a valid support address was configured
 const deletionRequest =
   supportEmail && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(supportEmail)
     ? `mailto:${supportEmail}?subject=RSA%20Learning%20Lab%20account%20deletion`

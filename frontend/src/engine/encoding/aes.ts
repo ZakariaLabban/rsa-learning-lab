@@ -4,6 +4,7 @@ function validate(key: Uint8Array, nonce: Uint8Array) {
   if (key.length !== 32 || nonce.length !== 12)
     throw new RangeError('AES-256-GCM requires a 32-byte key and 12-byte nonce.');
 }
+// new key and nonce for every message, never reuse them
 export function freshAesParameters() {
   return { key: randomBytes(32), nonce: randomBytes(12) };
 }
@@ -24,6 +25,7 @@ export async function aesGcmEncrypt(
     ),
   );
 }
+// GCM also checks a tag, so a changed ciphertext is rejected here
 export async function aesGcmDecrypt(
   ciphertext: Uint8Array,
   key: Uint8Array,

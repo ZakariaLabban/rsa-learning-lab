@@ -6,6 +6,7 @@ import { useLabTheme } from '../app/LabTheme';
 import '../features/lecture/standard.css';
 import './account.css';
 
+// shared header and frame for the account and privacy pages
 export function AccountLayout({ children }: { children: ReactNode }) {
   const { theme, setTheme } = useLabTheme();
   return (

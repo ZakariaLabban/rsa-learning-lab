@@ -9,6 +9,8 @@ import {
 } from '../lib/supabase';
 import type { SyncGateway } from './cloudSyncRunner';
 
+// connects the sync logic to the database calls for public keys, contacts and progress.
+// only public fields are copied here, no private key goes through this part
 export const syncGateway: SyncGateway = {
   load: loadCloudSnapshot,
   insertPublicKey: insertCloudPublicKey,

@@ -669,13 +669,6 @@
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.rsa-playground .station.is-active .machine {
-  translate: 0 var(--shake, 0px);
-}
-.rsa-playground .station.is-active .machine-light {
-  background: var(--screen-text);
-  box-shadow: 0 0 9px var(--mint);
-}
 .rsa-playground .eve.is-selected {
   border-style: solid;
 }
@@ -879,18 +872,6 @@
 }
 .rsa-playground .math-work sup {
   font-size: 12px;
-}
-.rsa-playground .math-steps {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: 14px;
-}
-.rsa-playground .math-steps span {
-  font: 11px monospace;
-  border-bottom: 2px solid var(--mint-dark);
-  padding: 6px 7px;
-  background: var(--floor);
 }
 .rsa-playground .world-footer {
   border-top: 1px solid var(--line);

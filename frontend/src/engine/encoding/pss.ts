@@ -18,6 +18,7 @@ export async function pssEncode(
   const { length, unused } = dimensions(modulusBits);
   const salt = testSalt?.slice() ?? randomBytes(32);
   if (salt.length !== 32) throw new RangeError('PSS salt must be 32 bytes.');
+  // hash the message, then hash that again together with a random salt
   const h = await sha256(concat(new Uint8Array(8), await sha256(message), salt));
   const db = concat(new Uint8Array(length - 66), new Uint8Array([1]), salt);
   const maskedDb = xor(db, await mgf1(h, length - 33));
@@ -36,11 +37,13 @@ export async function pssVerify(
     (encoded[0] & (255 << (8 - unused))) !== 0
   )
     return false;
+  // take the hash out, remove the mask and check the layout
   const h = encoded.subarray(length - 33, length - 1);
   const db = xor(encoded.subarray(0, length - 33), await mgf1(h, length - 33));
   db[0] &= 255 >>> unused;
   for (let i = 0; i < length - 66; i++) if (db[i] !== 0) return false;
   if (db[length - 66] !== 1) return false;
+  // redo the hash with the salt we found. if it matches, the signature is good
   return equalBytes(
     h,
     await sha256(concat(new Uint8Array(8), await sha256(message), db.subarray(db.length - 32))),

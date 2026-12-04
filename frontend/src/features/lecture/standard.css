@@ -1824,10 +1824,6 @@
   background: transparent;
   color: var(--ink-2);
 }
-.lecture a.next-step {
-  display: inline-block;
-  margin-top: 0.5rem;
-}
 @media (max-width: 640px) {
   .lecture .steps-bar .ticks {
     display: none;
@@ -1869,15 +1865,6 @@
   border: 1px solid var(--hair);
   border-top: 3px solid var(--band);
   background: var(--field);
-}
-.lecture .lesson-notes .notes-title {
-  margin: 0 0 1rem;
-  padding: 0;
-  border: 0;
-  font: 700 0.75rem var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-2);
 }
 .lecture .lesson-notes :is(.used-for, .slide-ref, details.collapse.words) {
   float: none;

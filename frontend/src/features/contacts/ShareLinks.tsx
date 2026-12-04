@@ -5,6 +5,7 @@ import { listSharedKeys, shareKeys } from '../../lib/supabase';
 import { CopyText } from '../lecture/parts';
 
 const token = /^[A-Za-z0-9_-]{32,128}$/;
+// only accept a link from our own site in the form /k/<code>
 export function parseShareSlug(value: string, appOrigin: string) {
   try {
     const url = new URL(value, appOrigin);
@@ -56,6 +57,7 @@ export function ShareLinks({ entry, onLink }: { entry?: KeyEntry; onLink: (url: 
   }, [accountId]);
   if (!accountId) return null;
   const url = (slug: string) => location.origin + '/k/' + slug;
+  // makes a new link, or removes one when revoke is given
   async function change(revoke?: string) {
     if (!accountId || busy || loading || (!entry && !revoke)) return;
     setBusy(true);

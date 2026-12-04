@@ -5,6 +5,7 @@ export function messageJob(job: Extract<MessageJob, { type: 'open' }>): Promise<
 export function messageJob(job: Extract<MessageJob, { type: 'verify' }>): Promise<Verified>;
 export function messageJob(job: MessageJob): Promise<MessageResult> {
   return new Promise((resolve, reject) => {
+    // one worker per job, closed when it finishes or takes too long
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     const finish = () => {
       clearTimeout(timeout);

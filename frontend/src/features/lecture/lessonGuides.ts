@@ -1,5 +1,6 @@
 export type GuideStep = { target: string; title: string; text: string; tryNext?: boolean };
 export type LessonGuideContent = { purpose: string; takeaway: string; steps: GuideStep[] };
+// small helpers so we do not repeat the same guide steps on every page
 const numbers = (text: string): GuideStep => ({
   target: '[data-guide="numbers"]',
   title: 'Choose your numbers',

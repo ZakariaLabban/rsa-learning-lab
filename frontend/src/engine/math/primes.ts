@@ -15,6 +15,8 @@ export function randomRange(
   const bits = bitLength(span),
     length = Math.ceil(bits / 8);
   if (length > 65536) throw new RangeError('Random range exceeds the byte limit.');
+  // draw random bytes and try again if the number is too big.
+  // taking it mod the range would make some numbers more likely
   while (true) {
     const bytes = randomBytes(length).slice();
     if (bytes.length !== length)
@@ -47,10 +49,13 @@ export function millerRabin(
     return { probablePrime: false, q, k, rows, tested: 0, randomRounds: 0, truncated: false };
   if (n === 2n || n === 3n)
     return { probablePrime: true, q, k, rows, tested: 0, randomRounds: 0, truncated: false };
+  // write n - 1 as 2^k * q with q odd
   while (q % 2n === 0n) {
     q /= 2n;
     k++;
   }
+  // each round picks a random base. a prime passes every round,
+  // a composite gets caught with probability at least 3/4 each time
   for (let i = 0; i < rounds; i++) {
     const base = options.bases?.[i] ?? randomRange(2n, n - 2n, options.randomBytes);
     let x = modexp(base, q, n);
@@ -85,6 +90,7 @@ export function millerRabin(
   };
 }
 
+// try dividing by small primes first, it throws out most numbers very cheaply
 const smallPrimes = [
   2n,
   3n,
@@ -133,6 +139,7 @@ export function generatePrime(bits: number, e = 65537n): { prime: bigint; candid
   }
 }
 
+// bases that make a composite number look prime (shown in the lesson)
 export function strongLiars(n: bigint): bigint[] {
   if (n < 5n || n > 10000n || n % 2n === 0n)
     throw new RangeError('Use an odd teaching integer from 5 to 10000.');

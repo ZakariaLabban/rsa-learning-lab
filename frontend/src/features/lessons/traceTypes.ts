@@ -1,4 +1,5 @@
 export type TraceValue = { label: string; value: string };
+// one step of an animation: what goes in, what we do, what comes out
 export type TraceFrame = {
   sourceIndex?: number;
   title: string;

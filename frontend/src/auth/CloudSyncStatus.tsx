@@ -1,5 +1,6 @@
 import { useCloudSync } from './CloudSyncProvider';
 
+// what the user reads for each sync state
 const MESSAGE = {
   checking: 'Checking whether cloud synchronization is available…',
   syncing: 'Syncing approved public data…',

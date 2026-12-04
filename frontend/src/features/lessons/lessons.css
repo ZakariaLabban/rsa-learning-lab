@@ -181,10 +181,7 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.lesson-studio .value-shell,
-.lesson-studio .value-row,
-.lesson-studio .number-view,
-.lesson-studio .number-panel {
+.lesson-studio .number-view {
   max-width: 100%;
   min-width: 0;
 }

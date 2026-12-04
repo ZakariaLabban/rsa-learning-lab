@@ -373,8 +373,4 @@ export async function synchronizePublicData(args: {
   throw new SyncRevisionConflict();
 }
 
-export function emptyProgressHash(value: PracticeProgress) {
-  return hashSyncValue({ progress: value });
-}
-
 export { emptySyncCheckpoint };

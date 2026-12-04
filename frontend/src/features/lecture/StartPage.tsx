@@ -2,6 +2,7 @@ import { LessonArticle } from './parts';
 import { BigPicture } from './diagrams';
 import { Collapse, Idea, Words, LessonHeader } from './parts';
 
+// first lesson: the idea of RSA before any maths
 export function StartPage() {
   return (
     <LessonArticle>

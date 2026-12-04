@@ -1,6 +1,7 @@
 /** Educational BigInt arithmetic. This implementation is not constant-time. */
 export const abs = (n: bigint) => (n < 0n ? -n : n);
 
+// % in javascript can give a negative result, so we shift it back to 0..modulus-1
 export function mod(n: bigint, modulus: bigint): bigint {
   if (modulus < 1n) throw new RangeError('Modulus must be positive.');
   return ((n % modulus) + modulus) % modulus;
@@ -11,6 +12,7 @@ export function bitLength(n: bigint): number {
   return n === 0n ? 0 : n.toString(2).length;
 }
 
+// integer to bytes (big endian), padded with zeros to the length we ask for
 export function i2osp(n: bigint, length: number): Uint8Array {
   if (!Number.isSafeInteger(length) || length < 0 || length > 65536)
     throw new RangeError('Byte length must be between 0 and 65536.');
@@ -23,12 +25,14 @@ export function i2osp(n: bigint, length: number): Uint8Array {
   return result;
 }
 
+// the opposite: read the bytes as one big number
 export function os2ip(bytes: Uint8Array): bigint {
   let result = 0n;
   for (const byte of bytes) result = (result << 8n) | BigInt(byte);
   return result;
 }
 
+// euclid: keep replacing (a, b) with (b, a mod b) until the remainder is 0
 export function gcd(a: bigint, b: bigint): bigint {
   a = abs(a);
   b = abs(b);
@@ -50,6 +54,8 @@ export function traceLimit(options: TraceOptions): number {
 }
 
 export type EuclidRow = { q: bigint; r: bigint; s: bigint; t: bigint };
+// extended euclid: same loop as gcd, but we also track s and t
+// so that at the end a*x + b*y = gcd(a, b)
 export function extendedGcd(a: bigint, b: bigint, options: TraceOptions = {}) {
   const limit = traceLimit(options);
   let oldR = abs(a),
@@ -78,6 +84,7 @@ export function extendedGcd(a: bigint, b: bigint, options: TraceOptions = {}) {
   };
 }
 
+// the inverse only exists when the gcd is 1. this is how we get d from e
 export function inverse(a: bigint, modulus: bigint): bigint {
   if (modulus <= 1n) throw new RangeError('Inverse modulus must exceed one.');
   const result = extendedGcd(a, modulus);
@@ -86,6 +93,8 @@ export function inverse(a: bigint, modulus: bigint): bigint {
 }
 
 export type ModExpRow = { i: number; bit: 0 | 1; c: bigint; f: bigint; square: bigint };
+// fast exponentiation: go through the exponent bit by bit,
+// always square, and also multiply by the base when the bit is 1
 export function squareAndMultiply(
   base: bigint,
   exponent: bigint,
@@ -136,6 +145,7 @@ export function integerRoot(n: bigint, k: number): bigint {
   return low;
 }
 
+// count the numbers coprime to n by factoring it (only for small teaching values)
 export function totient(n: bigint): bigint {
   if (n < 1n || n > 1_000_000n) throw new RangeError('Teaching totient supports 1..1000000.');
   let remaining = n,

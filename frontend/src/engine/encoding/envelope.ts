@@ -33,6 +33,7 @@ function record(value: unknown): Record<string, unknown> {
     throw new Error('Expected an object.');
   return value as Record<string, unknown>;
 }
+// reject anything missing or extra, we do not trust pasted text
 function fields(value: Record<string, unknown>, required: string[], optional: string[] = []) {
   if (
     required.some((key) => !(key in value)) ||
@@ -77,6 +78,7 @@ function metadata(value: unknown): FileMetadata {
     throw new Error('Invalid file metadata.');
   return { name, type, size: integer(source.size, 0, MAX_FILE_BYTES) };
 }
+// check every field of an encrypted message before using it
 export function validateEnvelope(value: unknown): EnvelopeV2 {
   const source = record(value);
   if (source.v !== 2) throw new Error('Unsupported envelope version.');
@@ -177,6 +179,7 @@ export function parsePayload(bytes: Uint8Array): InnerPayload {
   if (JSON.stringify(value) !== json) throw new Error('Noncanonical payload JSON.');
   return value;
 }
+// the exact bytes that get signed. signer and verifier must build the same ones
 export function signingBytes(payload: InnerPayload, sender: string): Uint8Array {
   const validated = validatePayload(payload);
   const base = {
@@ -192,6 +195,7 @@ export function signingBytes(payload: InnerPayload, sender: string): Uint8Array 
     ),
   );
 }
+// the header is not secret, but GCM protects it from being edited
 export function hybridAad(
   envelope: Omit<HybridEnvelope, 'ciphertext'> | HybridEnvelope,
 ): Uint8Array {

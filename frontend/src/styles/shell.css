@@ -343,7 +343,6 @@ body {
     .key-bar,
     .journey-canvas,
     .playback,
-    .journey-explanation,
     .inspector,
     .studio-intro,
     .comparison-card,
@@ -357,7 +356,6 @@ body {
 :root[data-theme='light']
   :is(
     .journey-stage,
-    .key-orbit,
     .segmented,
     .private-lock,
     .math-result,
@@ -398,18 +396,10 @@ body {
     .stage-label,
     .stage-short,
     .stage-index,
-    .canvas-label,
-    .canvas-bottom,
     .key-bar-label small,
     .key-status,
     .text-button,
     .helper-text,
-    .input-meta,
-    .input-format,
-    .mode-select label,
-    .output-meta,
-    .output-toolbar,
-    .output-caption,
     .value-bottom,
     .studio-controls,
     .history-row,
@@ -421,7 +411,6 @@ body {
     .comparison-run,
     .comparison-verdict,
     .generation-history,
-    .empty-output,
     .empty-key,
     .copy-button
   ) {
@@ -430,11 +419,11 @@ body {
 :root[data-theme='light'] :is(textarea, input, select) {
   color: var(--text);
 }
-:root[data-theme='light'] :is(.experiment-input input, .toy-controls input, .mode-select select) {
+:root[data-theme='light'] :is(.experiment-input input, .toy-controls input) {
   background: var(--surface);
   border-color: var(--line);
 }
-:root[data-theme='light'] :is(.cipher-output, .comparison-run code, .inspector pre) {
+:root[data-theme='light'] :is(.comparison-run code, .inspector pre) {
   color: #18534d;
 }
 :root[data-theme='light'] .error-banner {
